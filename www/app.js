@@ -2819,14 +2819,15 @@ async function resolvePlayerProfile(nameOrId) {
 async function createNewProfile() {
 
   const nameInput = el("input-new-profile-name");
+  if (!nameInput) return;
 
   const name = nameInput.value.trim();
 
   const errEl = el("create-profile-error");
 
-  errEl.hidden = true;
+  if (errEl) errEl.hidden = true;
 
-  el("new-profile-result").hidden = true;
+  if (el("new-profile-result")) el("new-profile-result").hidden = true;
 
   if (!name) {
 
@@ -3619,15 +3620,15 @@ async function init() {
 
   });
 
-  el("btn-view-profiles").addEventListener("click", renderPlayerProfiles);
+  if (el("btn-view-profiles")) el("btn-view-profiles").addEventListener("click", renderPlayerProfiles);
 
-  el("btn-create-profile").addEventListener("click", createNewProfile);
+  if (el("btn-create-profile")) el("btn-create-profile").addEventListener("click", createNewProfile);
 
-  el("input-new-profile-name").addEventListener("keydown", (e) => {
-
-    if (e.key === "Enter") createNewProfile();
-
-  });
+  if (el("input-new-profile-name")) {
+    el("input-new-profile-name").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") createNewProfile();
+    });
+  }
 
   el("btn-save-key").addEventListener("click", saveApiKey);
 
