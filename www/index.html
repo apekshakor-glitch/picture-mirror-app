@@ -80,53 +80,6 @@
           <span>Secured via Google OAuth 2.0. Any Google or Gmail account can sign in instantly.</span>
         </p>
 
-        <div class="auth-config-row">
-          <button id="btn-toggle-oauth-config" class="link-btn-subtle" type="button">⚙️ Google OAuth Client ID Configuration</button>
-        </div>
-
-        <div id="oauth-config-drawer" class="oauth-config-drawer" hidden>
-          <p class="hint">You can set your Google Client ID in <strong>google-auth-config.json</strong>, or paste it here:</p>
-          <input id="input-oauth-client-id" type="text" placeholder="123456789-abc.apps.googleusercontent.com" autocomplete="off">
-          <button id="btn-save-oauth-client-id" class="btn-secondary" type="button">Save Client ID</button>
-          <p id="oauth-config-msg" class="hint" hidden></p>
-        </div>
-      </div>
-
-      <!-- Direct Sign-In Alternative -->
-      <div class="auth-divider">
-        <span>OR SIGN IN DIRECTLY</span>
-      </div>
-
-      <div class="direct-auth-section" id="direct-auth-section">
-        <label for="input-identity-search" style="font-size:0.9rem;font-weight:600;margin-bottom:6px;display:block;">Player Name, Email, or Player ID</label>
-        <div style="display:flex;gap:8px;margin-bottom:8px;">
-          <input id="input-identity-search" list="player-name-list" type="text" placeholder="e.g. Apekshakor, name@gmail.com, or P9752" style="flex:1;" autocomplete="username">
-          <button id="btn-identity-continue" class="btn-primary" type="button" style="white-space:nowrap;">Continue &rarr;</button>
-        </div>
-        <p id="identity-notice" class="hint" hidden></p>
-        <p id="identity-error" class="error" hidden></p>
-        <div id="identity-takeover-block" hidden style="margin-bottom:8px;">
-          <button id="btn-identity-takeover" class="btn-secondary btn-block" type="button">Take over session</button>
-        </div>
-
-        <div id="identity-new-profile-block" style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);">
-          <details style="cursor:pointer;">
-            <summary style="font-size:0.85rem;color:var(--muted);font-weight:600;">Need a new player profile? Click to register</summary>
-            <div style="margin-top:10px;">
-              <label for="input-identity-new-name" style="font-size:0.85rem;display:block;margin-bottom:4px;">New Player Name</label>
-              <input id="input-identity-new-name" type="text" placeholder="Choose a display name" style="width:100%;margin-bottom:8px;">
-              <p class="muted" style="font-size:0.75rem;margin:0 0 10px 0;">New profiles register as Dari Participant. (Admin privileges are granted by an existing admin or database).</p>
-              <button id="btn-identity-create" class="btn-secondary btn-block" type="button">Create Profile &amp; Play</button>
-              <p id="identity-create-error" class="error" hidden></p>
-            </div>
-          </details>
-        </div>
-
-        <!-- Hidden email login hook for backward compatibility -->
-        <div style="display:none;" aria-hidden="true">
-          <input id="input-login-email" type="text">
-          <button id="btn-login-submit" type="button"></button>
-        </div>
       </div>
     </div>
   </section>
@@ -1667,21 +1620,7 @@
     <div class="card wide">
       <button class="link-btn back-link" data-back="hub">&larr; Back to arcade</button>
       <h1>Player profiles</h1>
-      <p class="muted">Stats are saved on this computer and tracked separately for solo play and tournaments, per game. Just typing your name works and will keep building the same profile &mdash; but if two players share a name, create a profile below and use the player ID it gives you instead.</p>
-
-      <div class="profile-create-block">
-        <label for="input-new-profile-name">Create a new player profile</label>
-        <div class="profile-create-row">
-          <input id="input-new-profile-name" type="text" placeholder="Player's name" autocomplete="off">
-          <button id="btn-create-profile" class="btn-primary" type="button">Generate player ID</button>
-        </div>
-        <p id="create-profile-error" class="error" hidden></p>
-        <div id="new-profile-result" class="reveal-box" hidden>
-          <span class="reveal-label">New player ID &mdash; use this instead of a name when playing:</span>
-          <div id="new-profile-id" class="new-profile-id"></div>
-          <span id="new-profile-name" class="muted"></span>
-        </div>
-      </div>
+      <p class="muted">Player profiles and tournament standings are authenticated via Google. View career records, high scores, and statistics below.</p>
 
       <div id="player-profiles-list" class="profile-grid"></div>
     </div>
