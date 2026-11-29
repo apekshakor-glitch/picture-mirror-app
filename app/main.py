@@ -80,6 +80,16 @@ def create_application() -> FastAPI:
             allow_headers=["*"],
         )
 
+    # Prevent browser caching of the root HTML page to guarantee fresh frontend deployments
+    @app.middleware("http")
+    async def add_cache_control_header(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path in ("/", "/index.html"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        return response
+
     # Global Exception Handler to prevent leakage of internal tracebacks or secrets
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
