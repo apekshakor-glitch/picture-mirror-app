@@ -194,12 +194,15 @@ def save_api_key(
 
     # Check admin privileges if a player is performing the action
     admin = admin_player
-    if not admin and admin_player_id:
+    if not admin:
+        if not admin_player_id:
+            return {"ok": False, "error": "Permission denied: Only admin users can configure API keys."}
         admin = get_player_by_id(db, admin_player_id)
         if not admin:
             return {"ok": False, "error": "Admin player not found."}
-        if admin.role != "admin":
-            return {"ok": False, "error": "Permission denied: Only admin users can configure API keys."}
+
+    if admin.role != "admin":
+        return {"ok": False, "error": "Permission denied: Only admin users can configure API keys."}
 
     # 1. Update or create global AppSetting
     setting = db.get(AppSetting, "openai_api_key")
@@ -236,13 +239,16 @@ def get_api_key(db: Session) -> Dict[str, Any]:
 
 
 def clear_api_key(db: Session, admin_player_id: Optional[str] = None) -> Dict[str, Any]:
-    """Clears the OpenAI API Key from the database."""
-    if admin_player_id:
-        admin = get_player_by_id(db, admin_player_id)
-        if admin and admin.role != "admin":
-            return {"ok": False, "error": "Permission denied: Only admin users can clear the API key."}
-        if admin:
-            admin.openai_api_key = None
+    """Clears the OpenAI API Key from the database (strictly restricted to admin)."""
+    if not admin_player_id:
+        return {"ok": False, "error": "Permission denied: Only admin users can clear the API key."}
+    admin = get_player_by_id(db, admin_player_id)
+    if not admin:
+        return {"ok": False, "error": "Admin player not found."}
+    if admin.role != "admin":
+        return {"ok": False, "error": "Permission denied: Only admin users can clear the API key."}
+
+    admin.openai_api_key = None
 
     setting = db.get(AppSetting, "openai_api_key")
     if setting:

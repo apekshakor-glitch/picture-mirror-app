@@ -308,5 +308,12 @@ def store_key(payload: SaveKeyRequest, db: Session = Depends(get_db)):
 
 @router.post("/key/clear")
 def clear_key_endpoint(admin_player_id: Optional[str] = None, db: Session = Depends(get_db)):
-    """Clears the stored OpenAI API Key from the database."""
-    return clear_api_key(db=db, admin_player_id=admin_player_id)
+    """Clears the stored OpenAI API Key from the database (strictly restricted to admins)."""
+    result = clear_api_key(db=db, admin_player_id=admin_player_id)
+    if not result.get("ok"):
+        error_msg = result.get("error", "Failed to clear API key.")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN if "Permission denied" in error_msg else status.HTTP_400_BAD_REQUEST,
+            detail=error_msg,
+        )
+    return result

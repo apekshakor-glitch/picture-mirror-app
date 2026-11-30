@@ -854,6 +854,10 @@ function applyAdminGating() {
 
   const isAdmin = identity.role === "admin";
 
+  if (el("btn-change-key")) el("btn-change-key").hidden = !isAdmin;
+
+  if (el("bottom-nav-setup")) el("bottom-nav-setup").hidden = !isAdmin;
+
   el("btn-goto-create-tournament").hidden = !isAdmin;
 
   el("tournament-hub-admin-hint").hidden = isAdmin;
@@ -1694,6 +1698,8 @@ function resetIdentityScreen() {
 
   authState.pendingGoogleUser = null;
 
+  applyAdminGating();
+
   pendingLoginId = null;
 
 }
@@ -2143,6 +2149,13 @@ function showScreen(name) {
 
   // navigated away from it.
 
+  // Restrict screen-setup (API key configuration) to Dari Admins only
+  if (name === "setup" && identity.role !== "admin") {
+    console.warn("[Auth] Access to setup/API key configuration denied for non-admin role:", identity.role);
+    showScreen("hub");
+    return;
+  }
+
   stopPolling();
 
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
@@ -2151,7 +2164,13 @@ function showScreen(name) {
 
   if (target) target.classList.add("active");
 
-  el("btn-change-key").hidden = name === "setup" || name === "identity";
+  const isAdmin = identity.role === "admin";
+  if (el("btn-change-key")) {
+    el("btn-change-key").hidden = !isAdmin || name === "setup" || name === "identity";
+  }
+  if (el("bottom-nav-setup")) {
+    el("bottom-nav-setup").hidden = !isAdmin;
+  }
 
 
 
@@ -3610,15 +3629,17 @@ async function init() {
 
   });
 
-  el("btn-change-key").addEventListener("click", () => {
-
-    el("input-api-key").value = "";
-
-    el("setup-error").hidden = true;
-
-    showScreen("setup");
-
-  });
+  if (el("btn-change-key")) {
+    el("btn-change-key").addEventListener("click", () => {
+      if (identity.role !== "admin") {
+        alert("Permission denied: Only Dari Admin users can configure or change the API key.");
+        return;
+      }
+      el("input-api-key").value = "";
+      el("setup-error").hidden = true;
+      showScreen("setup");
+    });
+  }
 
   if (el("btn-view-profiles")) el("btn-view-profiles").addEventListener("click", renderPlayerProfiles);
 
@@ -3747,11 +3768,12 @@ async function init() {
     el("btn-start-game-configured").addEventListener("click", () => {
 
       if (!state.apiKey) {
-
-        showScreen("setup");
-
+        if (identity.role === "admin") {
+          showScreen("setup");
+        } else {
+          alert("The arcade AI key is not yet configured. Please contact an administrator.");
+        }
         return;
-
       }
 
       startRound();
@@ -3811,13 +3833,12 @@ async function init() {
     btn.addEventListener("click", () => {
 
       const navTarget = btn.dataset.nav;
-
       if (navTarget) {
-
+        if (navTarget === "setup" && identity.role !== "admin") {
+          return;
+        }
         if (navTarget === "player-profiles") renderPlayerProfiles();
-
         showScreen(navTarget);
-
       }
 
     });
@@ -4037,21 +4058,21 @@ async function init() {
       const data = await res.json();
 
       if (data.has_key) {
-
         state.apiKey = data.api_key;
-
         await resumeIdentityOrPrompt();
-
       } else {
-
-        showScreen("setup");
-
+        if (identity.role === "admin") {
+          showScreen("setup");
+        } else {
+          await resumeIdentityOrPrompt();
+        }
       }
-
     } catch (e) {
-
-      showScreen("setup");
-
+      if (identity.role === "admin") {
+        showScreen("setup");
+      } else {
+        await resumeIdentityOrPrompt();
+      }
     }
 
   }
@@ -4062,17 +4083,35 @@ async function init() {
 
 async function saveApiKey() {
 
-  const key = el("input-api-key").value.trim();
-
   const errEl = el("setup-error");
 
-  errEl.hidden = true;
+  if (errEl) errEl.hidden = true;
+
+  if (identity.role !== "admin") {
+
+    if (errEl) {
+
+      errEl.textContent = "Permission denied: Only Dari Admin users can configure or change the API key.";
+
+      errEl.hidden = false;
+
+    }
+
+    return;
+
+  }
+
+  const key = el("input-api-key").value.trim();
 
   if (!key) {
 
-    errEl.textContent = "Please paste your OpenAI API key.";
+    if (errEl) {
 
-    errEl.hidden = false;
+      errEl.textContent = "Please paste your OpenAI API key.";
+
+      errEl.hidden = false;
+
+    }
 
     return;
 
@@ -4086,13 +4125,13 @@ async function saveApiKey() {
 
       headers: { "Content-Type": "application/json" },
 
-      body: JSON.stringify({ api_key: key }),
+      body: JSON.stringify({ api_key: key, admin_player_id: identity.id }),
 
     });
 
     const data = await res.json();
 
-    if (!data.ok) throw new Error(data.error || "Could not save key");
+    if (!data.ok) throw new Error(data.error || data.detail || "Could not save key");
 
     state.apiKey = key;
 
@@ -4100,9 +4139,13 @@ async function saveApiKey() {
 
   } catch (e) {
 
-    errEl.textContent = "Could not save your key: " + e.message;
+    if (errEl) {
 
-    errEl.hidden = false;
+      errEl.textContent = "Could not save your key: " + e.message;
+
+      errEl.hidden = false;
+
+    }
 
   }
 
