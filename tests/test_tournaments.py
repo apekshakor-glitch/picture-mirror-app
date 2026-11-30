@@ -1,0 +1,258 @@
+"""Unit tests for Tournament Referee and Multiplayer Match Synchronization."""
+
+import pytest
+from fastapi import HTTPException
+
+from app.api.routes.tournaments import (
+    create_tournament,
+    list_tournaments,
+    get_tournament,
+    join_tournament,
+    get_match,
+    start_subround,
+    submit_subround_prompt,
+    submit_subround_result,
+    TournamentCreateRequest,
+    TournamentJoinRequest,
+    SubroundStartRequest,
+    SubroundPromptRequest,
+    SubroundResultRequest,
+)
+from app.models.player import Player
+from app.models.app_setting import AppSetting
+
+
+class MockTournamentDB:
+    def __init__(self, players=None, settings=None):
+        self.players = list(players or [])
+        self.settings = dict(settings or {})
+
+    def get(self, model, item_id):
+        if getattr(model, "__tablename__", "") == "app_settings" or getattr(model, "__name__", "") == "AppSetting":
+            return self.settings.get(str(item_id))
+        clean_id = str(item_id).strip().lower()
+        for p in self.players:
+            if str(p.id).strip().lower() == clean_id:
+                return p
+        return None
+
+    def add(self, item):
+        if getattr(item, "__tablename__", "") == "app_settings" or type(item).__name__ == "AppSetting":
+            self.settings[item.key] = item
+        elif item not in self.players:
+            self.players.append(item)
+
+    def delete(self, item):
+        if getattr(item, "__tablename__", "") == "app_settings" or type(item).__name__ == "AppSetting":
+            self.settings.pop(item.key, None)
+        elif item in self.players:
+            self.players.remove(item)
+
+    def commit(self):
+        pass
+
+
+def test_create_tournament_forbidden_for_participant():
+    """A participant attempting to create a tournament must be rejected with HTTP 403."""
+    participant = Player(id="P1", name="Alice", email="alice@test.com", role="participant")
+    db = MockTournamentDB([participant])
+    with pytest.raises(HTTPException) as excinfo:
+        create_tournament(TournamentCreateRequest(name="Cup", adminPlayerId="P1"), db=db)
+    assert excinfo.value.status_code == 403
+    assert "Permission denied" in excinfo.value.detail
+
+
+def test_create_tournament_succeeds_for_admin_and_auto_resolves_byes():
+    """An admin can create a tournament, and round 0 byes auto-advance."""
+    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    db = MockTournamentDB([admin])
+
+    bracket = [
+        [
+            {"matchIndex": 0, "playerA": {"id": "P1", "name": "P1"}, "playerB": None, "status": "bye"},
+            {"matchIndex": 1, "playerA": {"id": "P2", "name": "P2"}, "playerB": {"id": "P3", "name": "P3"}, "status": "ready"},
+        ],
+        [
+            {"matchIndex": 0, "playerA": None, "playerB": None, "status": "pending"}
+        ]
+    ]
+
+    res = create_tournament(
+        TournamentCreateRequest(
+            name="Fall Invitational",
+            organizerId="P9",
+            levels=[1, 2],
+            players=[{"id": "P1", "name": "P1"}, {"id": "P2", "name": "P2"}, {"id": "P3", "name": "P3"}],
+            bracket=bracket,
+        ),
+        db=db,
+    )
+    assert res["ok"] is True
+    t = res["tournament"]
+    assert t["name"] == "Fall Invitational"
+    # Match 0:0 was a bye, so it auto-advanced to 1:0 playerA
+    round0_match0 = t["bracket"][0][0]
+    assert round0_match0["status"] == "done"
+    assert round0_match0["winnerId"] == "P1"
+
+    round1_match0 = t["bracket"][1][0]
+    assert round1_match0["playerA"]["id"] == "P1"
+
+
+def test_join_tournament_states():
+    """Tests player join state resolution: playing, waiting, eliminated, champion."""
+    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    db = MockTournamentDB([admin])
+
+    bracket = [
+        [
+            {"matchIndex": 0, "playerA": {"id": "P1", "name": "P1"}, "playerB": {"id": "P2", "name": "P2"}, "status": "ready"}
+        ]
+    ]
+
+    res = create_tournament(
+        TournamentCreateRequest(
+            name="Championship",
+            adminPlayerId="P9",
+            players=[{"id": "P1", "name": "P1"}, {"id": "P2", "name": "P2"}],
+            bracket=bracket,
+        ),
+        db=db,
+    )
+    tid = res["tournament"]["id"]
+
+    # Player 1 joins: playing, role a
+    join_p1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    assert join_p1["ok"] is True
+    assert join_p1["state"] == "playing"
+    assert join_p1["role"] == "a"
+    assert join_p1["matchId"] == "0:0"
+
+    # Player 2 joins: playing, role b
+    join_p2 = join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db)
+    assert join_p2["ok"] is True
+    assert join_p2["state"] == "playing"
+    assert join_p2["role"] == "b"
+
+    # Unregistered player
+    join_p3 = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db)
+    assert join_p3["ok"] is False
+    assert "not registered" in join_p3["error"]
+
+
+def test_subround_lifecycle_and_match_advancement():
+    """Tests full match lifecycle: subround start, prompt submit, scoring, and winner advancement."""
+    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    db = MockTournamentDB([admin])
+
+    bracket = [
+        [
+            {"matchIndex": 0, "playerA": {"id": "P1", "name": "P1"}, "playerB": {"id": "P2", "name": "P2"}, "status": "ready"},
+            {"matchIndex": 1, "playerA": {"id": "P3", "name": "P3"}, "playerB": {"id": "P4", "name": "P4"}, "status": "ready"},
+        ],
+        [
+            {"matchIndex": 0, "playerA": None, "playerB": None, "status": "pending"}
+        ]
+    ]
+
+    res = create_tournament(
+        TournamentCreateRequest(
+            name="Grand Prix",
+            adminPlayerId="P9",
+            levels=[1],  # 1 level for quick test
+            players=[{"id": "P1", "name": "P1"}, {"id": "P2", "name": "P2"}, {"id": "P3", "name": "P3"}, {"id": "P4", "name": "P4"}],
+            bracket=bracket,
+        ),
+        db=db,
+    )
+    tid = res["tournament"]["id"]
+    match_id = "0:0"
+
+    # 1. Start Subround (index 0)
+    start_res = start_subround(
+        tid,
+        match_id,
+        SubroundStartRequest(playerId="P1", index=0, level=1, hiddenPrompt="apple", originalImage={"kind": "url", "value": "img1"}),
+        db=db,
+    )
+    assert start_res["ok"] is True
+    assert start_res["subRound"]["hiddenPrompt"] == "apple"
+
+    # 2. Starting same subround again by Player 2 is idempotent (safe against race conditions)
+    start_res2 = start_subround(
+        tid,
+        match_id,
+        SubroundStartRequest(playerId="P2", index=0, level=1, hiddenPrompt="banana", originalImage={"kind": "url", "value": "img2"}),
+        db=db,
+    )
+    assert start_res2["subRound"]["hiddenPrompt"] == "apple"  # Kept canonical original
+
+    # 3. Submit prompts
+    p_p1 = submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P1", prompt="red apple"), db=db)
+    assert p_p1["ok"] is True
+
+    p_p2 = submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P2", prompt="green apple"), db=db)
+    assert p_p2["ok"] is True
+
+    # 4. Submit results (P1 gets 90, P2 gets 70)
+    r_p1 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=90, feedback="Great match"), db=db)
+    assert r_p1["ok"] is True
+    # Subround not done yet because P2 hasn't submitted
+    match = r_p1["match"]
+    assert match["subRounds"][0]["status"] == "active"
+
+    r_p2 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=70, feedback="Good effort"), db=db)
+    assert r_p2["ok"] is True
+    match = r_p2["match"]
+
+    # Subround is done, P1 won subround, and match is completed!
+    assert match["subRounds"][0]["status"] == "done"
+    assert match["subRounds"][0]["winnerId"] == "P1"
+    assert match["status"] == "done"
+    assert match["winnerId"] == "P1"
+
+    # Check that winner P1 advanced to Round 1, Match 0:0 playerA
+    t_after = get_tournament(tid, db=db)["tournament"]
+    final_match = t_after["bracket"][1][0]
+    assert final_match["playerA"]["id"] == "P1"
+
+    # Now verify join state for P2 is eliminated
+    join_elim = join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db)
+    assert join_elim["state"] == "eliminated"
+
+    # Verify join state for P1 is waiting (waiting for P3 vs P4 winner)
+    join_wait = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    assert join_wait["state"] == "waiting"
+
+
+def test_match_tiebreaker_flag():
+    """Tests that tied score sets needsTiebreaker to True."""
+    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    db = MockTournamentDB([admin])
+
+    bracket = [
+        [
+            {"matchIndex": 0, "playerA": {"id": "P1", "name": "P1"}, "playerB": {"id": "P2", "name": "P2"}, "status": "ready"}
+        ]
+    ]
+
+    res = create_tournament(
+        TournamentCreateRequest(
+            name="Tie Test",
+            adminPlayerId="P9",
+            levels=[1],
+            players=[{"id": "P1", "name": "P1"}, {"id": "P2", "name": "P2"}],
+            bracket=bracket,
+        ),
+        db=db,
+    )
+    tid = res["tournament"]["id"]
+    match_id = "0:0"
+
+    start_subround(tid, match_id, SubroundStartRequest(playerId="P1", index=0, level=1), db=db)
+    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=80), db=db)
+    r2 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=80), db=db)
+
+    match = r2["match"]
+    assert match["status"] == "active"
+    assert match["needsTiebreaker"] is True
