@@ -16,6 +16,11 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.app_setting import AppSetting
 from app.models.player import Player
+from app.services.tournament_stats import (
+    record_player_tournament_event,
+    round_name_for_bracket,
+    stage_rank_for_round_name,
+)
 
 logger = logging.getLogger("dariai_picture_mirror.tournaments")
 
@@ -480,6 +485,29 @@ def submit_subround_result(
         else:
             target_sub["winnerId"] = None
 
+        game_name = tournament.get("game") or "prompt-mirror"
+        sub_lvl = target_sub.get("level", 1)
+
+        # Record subround difficulty level stats for both players if not yet recorded
+        if not target_sub.get("stats_recorded"):
+            record_player_tournament_event(
+                db=db,
+                player_id=pA_id,
+                game=game_name,
+                event_type="tournament-level",
+                level=sub_lvl,
+                score=sc_a,
+            )
+            record_player_tournament_event(
+                db=db,
+                player_id=pB_id,
+                game=game_name,
+                event_type="tournament-level",
+                level=sub_lvl,
+                score=sc_b,
+            )
+            target_sub["stats_recorded"] = True
+
         # Recompute match totals across all completed sub-rounds
         totals = {pA_id: 0, pB_id: 0}
         for s in subs:
@@ -509,6 +537,46 @@ def submit_subround_result(
                 advance_winner(tournament, m)
             else:
                 m["needsTiebreaker"] = True
+
+            # If match concluded, record match results for both players
+            if m["status"] == "done" and not m.get("stats_recorded"):
+                bracket = tournament.get("bracket", [])
+                stage_label = round_name_for_bracket(bracket, m.get("roundIndex", 0))
+                stage_rank = stage_rank_for_round_name(stage_label)
+                record_player_tournament_event(
+                    db=db,
+                    player_id=pA_id,
+                    game=game_name,
+                    event_type="match",
+                    won=(m["winnerId"] == pA_id),
+                    stage_label=stage_label,
+                    stage_rank=stage_rank,
+                    score=tot_a,
+                )
+                record_player_tournament_event(
+                    db=db,
+                    player_id=pB_id,
+                    game=game_name,
+                    event_type="match",
+                    won=(m["winnerId"] == pB_id),
+                    stage_label=stage_label,
+                    stage_rank=stage_rank,
+                    score=tot_b,
+                )
+                m["stats_recorded"] = True
+
+                # If entire tournament is won, record champion win
+                if tournament.get("status") == "completed" and not tournament.get("stats_recorded"):
+                    champ = tournament.get("champion")
+                    champ_id = champ.get("id") if isinstance(champ, dict) else champ
+                    if champ_id:
+                        record_player_tournament_event(
+                            db=db,
+                            player_id=champ_id,
+                            game=game_name,
+                            event_type="tournament-won",
+                        )
+                    tournament["stats_recorded"] = True
 
     _save_tournaments_dict(db, t_dict)
     return {"ok": True, "match": m}

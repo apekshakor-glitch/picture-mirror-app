@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session, joinedload
 from app.db.session import get_db
 from app.models.game_stat import PlayerGameStat
 from app.models.player import Player, generate_player_id
+from app.services.tournament_stats import (
+    delete_player_tournament_stats,
+    get_all_tournament_stats,
+    record_player_tournament_event,
+)
 
 router = APIRouter(prefix="/api/players", tags=["Players & Profiles"])
 
@@ -76,7 +81,8 @@ def list_players(db: Session = Depends(get_db)):
         .order_by(Player.name.asc())
         .all()
     )
-    return {"players": [p.to_dict() for p in players]}
+    all_tstats = get_all_tournament_stats(db)
+    return {"players": [p.to_dict(all_tstats) for p in players]}
 
 
 @router.get("/{player_id}")
@@ -110,7 +116,8 @@ def get_player(player_id: str, db: Session = Depends(get_db)):
         db.refresh(p)
 
     if p:
-        return {"ok": True, "player": p.to_dict()}
+        all_tstats = get_all_tournament_stats(db)
+        return {"ok": True, "player": p.to_dict(all_tstats)}
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown player ID.")
 
 
@@ -143,7 +150,8 @@ def login_player(payload: PlayerLoginRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(p)
 
-    return {"ok": True, "status": "ok", "player": p.to_dict()}
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "status": "ok", "player": p.to_dict(all_tstats)}
 
 
 @router.post("/resolve")
@@ -171,7 +179,8 @@ def resolve_player(payload: PlayerResolveRequest, db: Session = Depends(get_db))
         db.commit()
         db.refresh(p)
 
-    return {"ok": True, "player": p.to_dict()}
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "player": p.to_dict(all_tstats)}
 
 
 @router.post("/create")
@@ -201,7 +210,8 @@ def create_player(payload: PlayerCreateRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(p)
 
-    return {"ok": True, "player": p.to_dict()}
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "player": p.to_dict(all_tstats)}
 
 
 @router.post("/logout")
@@ -212,44 +222,66 @@ def logout_player(payload: Optional[PlayerLogoutRequest] = None):
 
 @router.post("/event")
 def record_event(payload: PlayerEventRequest, db: Session = Depends(get_db)):
-    """Records gameplay event, updates rounds played and level high score."""
+    """Records gameplay event: solo rounds or tournament matches/levels/wins."""
     pid = payload.playerId.strip()
     p = db.get(Player, pid)
+    if not p:
+        p = db.query(Player).filter(Player.id.ilike(pid)).first()
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
     game_name = payload.game or "prompt-mirror"
-    level_num = payload.level or 1
-    score_val = max(0, min(100, int(payload.score or 0)))
+    event_type = (payload.type or "solo").strip().lower()
 
-    # Find or create stat record
-    stat = (
-        db.query(PlayerGameStat)
-        .filter(
-            PlayerGameStat.player_id == p.id,
-            PlayerGameStat.game == game_name,
-            PlayerGameStat.level == level_num,
+    if event_type == "solo":
+        level_num = payload.level or 1
+        score_val = max(0, min(100, int(payload.score or 0)))
+
+        # Find or create stat record
+        stat = (
+            db.query(PlayerGameStat)
+            .filter(
+                PlayerGameStat.player_id == p.id,
+                PlayerGameStat.game == game_name,
+                PlayerGameStat.level == level_num,
+            )
+            .first()
         )
-        .first()
-    )
-    if not stat:
-        stat = PlayerGameStat(
+        if not stat:
+            stat = PlayerGameStat(
+                player_id=p.id,
+                game=game_name,
+                level=level_num,
+                rounds_played=1,
+                high_score=score_val,
+            )
+            db.add(stat)
+        else:
+            stat.rounds_played += 1
+            stat.high_score = max(stat.high_score, score_val)
+
+        p.last_active_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(p)
+
+    elif event_type in ("tournament-start", "match", "tournament-level", "tournament-won"):
+        record_player_tournament_event(
+            db=db,
             player_id=p.id,
             game=game_name,
-            level=level_num,
-            rounds_played=1,
-            high_score=score_val,
+            event_type=event_type,
+            won=payload.won,
+            stage_label=payload.stageLabel,
+            stage_rank=payload.stageRank,
+            score=payload.score,
+            level=payload.level,
         )
-        db.add(stat)
-    else:
-        stat.rounds_played += 1
-        stat.high_score = max(stat.high_score, score_val)
+        p.last_active_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(p)
 
-    p.last_active_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(p)
-
-    return {"ok": True, "player": p.to_dict()}
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "player": p.to_dict(all_tstats)}
 
 
 @router.post("/role")
@@ -293,7 +325,8 @@ def update_role(payload: PlayerRoleRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(p)
 
-    return {"ok": True, "player": p.to_dict()}
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "player": p.to_dict(all_tstats)}
 
 
 @router.post("/delete")
@@ -302,8 +335,11 @@ def delete_player(payload: PlayerDeleteRequest, db: Session = Depends(get_db)):
     pid = (payload.playerId or payload.id or "").strip()
     p = db.get(Player, pid)
     if not p:
+        p = db.query(Player).filter(Player.id.ilike(pid)).first()
+    if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
+    delete_player_tournament_stats(db, p.id)
     db.delete(p)
     db.commit()
     return {"ok": True}

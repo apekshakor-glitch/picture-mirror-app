@@ -256,3 +256,4 @@ def test_match_tiebreaker_flag():
     match = r2["match"]
     assert match["status"] == "active"
     assert match["needsTiebreaker"] is True
+

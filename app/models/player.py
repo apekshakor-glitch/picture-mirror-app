@@ -114,7 +114,7 @@ class Player(Base, TimestampMixin):
         ),
     )
 
-    def to_dict(self) -> dict:
+    def to_dict(self, all_tournament_stats: Optional[dict] = None) -> dict:
         """Returns player dictionary matching frontend expected JSON schema."""
         games_dict = {}
         # Safely inspect loaded attributes to avoid unintended lazy database queries
@@ -155,6 +155,54 @@ class Player(Base, TimestampMixin):
                     "played": rounds,
                     "bestScore": best,
                     "totalScore": best * rounds,
+                }
+
+        # Merge tournament stats from persistence layer if provided
+        player_tstats = {}
+        if all_tournament_stats:
+            if self.id in all_tournament_stats:
+                player_tstats = all_tournament_stats[self.id]
+            else:
+                for k, v in all_tournament_stats.items():
+                    if k.lower() == self.id.lower():
+                        player_tstats = v
+                        break
+                if not player_tstats and any(
+                    k in ("prompt-mirror", "emoji-charades", "code-mirror")
+                    for k in all_tournament_stats.keys()
+                ):
+                    player_tstats = all_tournament_stats
+
+        if player_tstats:
+            for g, t_data in player_tstats.items():
+                if g not in games_dict:
+                    games_dict[g] = {
+                        "solo": {
+                            "played": 0,
+                            "roundsPlayed": 0,
+                            "bestScore": 0,
+                            "totalScore": 0,
+                            "byLevel": {},
+                            "highScores": {},
+                        },
+                        "tournament": {
+                            "tournamentsPlayed": 0,
+                            "tournamentsWon": 0,
+                            "matchesPlayed": 0,
+                            "matchesWon": 0,
+                            "bestRoundLabel": "",
+                            "totalMatchScore": 0,
+                            "byLevel": {},
+                        },
+                    }
+                games_dict[g]["tournament"] = {
+                    "tournamentsPlayed": int(t_data.get("tournamentsPlayed", 0)),
+                    "tournamentsWon": int(t_data.get("tournamentsWon", 0)),
+                    "matchesPlayed": int(t_data.get("matchesPlayed", 0)),
+                    "matchesWon": int(t_data.get("matchesWon", 0)),
+                    "bestRoundLabel": str(t_data.get("bestRoundLabel", "") or ""),
+                    "totalMatchScore": int(t_data.get("totalMatchScore", 0)),
+                    "byLevel": t_data.get("byLevel", {}) or {},
                 }
 
         return {
