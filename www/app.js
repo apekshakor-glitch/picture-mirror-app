@@ -860,6 +860,8 @@ function applyAdminGating() {
 
   el("btn-goto-create-tournament").hidden = !isAdmin;
 
+  if (el("btn-new-tournament-from-bracket")) el("btn-new-tournament-from-bracket").hidden = !isAdmin;
+
   el("tournament-hub-admin-hint").hidden = isAdmin;
 
   el("tournament-admin-hint").hidden = true; // shown/hidden dynamically by setMode()
@@ -2434,15 +2436,23 @@ function setMode(mode) {
 
 
 
+function openPictureMirrorTournamentHub() {
+
+  el("tournament-join-error").hidden = true;
+
+  showScreen("tournament-hub");
+
+  startPolling(refreshOpenTournaments, 4000);
+
+}
+
+
+
 function handleStartClick() {
 
   if (state.mode === "tournament") {
 
-    el("tournament-join-error").hidden = true;
-
-    showScreen("tournament-hub");
-
-    startPolling(refreshOpenTournaments, 4000);
+    openPictureMirrorTournamentHub();
 
   } else {
 
@@ -3779,6 +3789,22 @@ async function init() {
       startRound();
 
     });
+
+  }
+
+
+
+  if (el("btn-goto-pm-tournaments")) {
+
+    el("btn-goto-pm-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
+
+  }
+
+
+
+  if (el("btn-hub-tournaments")) {
+
+    el("btn-hub-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
 
   }
 
@@ -5791,7 +5817,7 @@ async function createTournamentOnServer(name, levels, players, bracket) {
 
   const data = await res.json();
 
-  if (!data.ok) throw new Error(data.error || "Could not create the tournament.");
+  if (!data.ok) throw new Error(data.error || data.detail || "Could not create the tournament.");
 
   return data.tournament;
 
@@ -5901,7 +5927,7 @@ function renderBracketSlot(m, which) {
 
   const player = which === "A" ? m.playerA : m.playerB;
 
-  if (m.status === "bye" && which === "B") {
+  if ((m.status === "bye" || (!m.playerB && m.status === "done")) && which === "B") {
 
     return `<div class="bracket-slot bye-slot">BYE</div>`;
 
@@ -6013,11 +6039,29 @@ function renderBracket(tournament) {
 
   const banner = el("bracket-champion-banner");
 
-  if (tournament.championId) {
+  let champName = tournament.championName || (tournament.champion && tournament.champion.name) || "";
+
+  if (!champName && tournament.championId && tournament.players) {
+
+    if (Array.isArray(tournament.players)) {
+
+      const found = tournament.players.find((p) => p.id === tournament.championId);
+
+      champName = found ? found.name : "";
+
+    } else if (tournament.players[tournament.championId]) {
+
+      champName = tournament.players[tournament.championId].name || "";
+
+    }
+
+  }
+
+  if (tournament.championId || tournament.champion) {
 
     banner.hidden = false;
 
-    banner.textContent = `Champion: ${(tournament.players[tournament.championId] || {}).name || "?"}`;
+    banner.textContent = `Champion: ${champName || "?"}`;
 
   } else {
 
@@ -6030,6 +6074,18 @@ function renderBracket(tournament) {
 
 
 // --- Tournament hub: create or join ------------------------------------
+
+
+
+function viewTournamentBracket(tournamentId) {
+
+  tstate.tournamentId = tournamentId;
+
+  showScreen("tournament-bracket");
+
+  startPolling(refreshBracketFromServer, 3000);
+
+}
 
 
 
@@ -6063,19 +6119,33 @@ async function refreshOpenTournaments() {
 
     row.className = "tournament-open-row";
 
-    const statusText = t.status === "done"
+    const isDone = t.status === "done" || t.status === "completed";
 
-      ? `Finished${t.championName ? " — champion: " + t.championName : ""}`
+    const champName = t.championName || (t.champion && t.champion.name) || "";
 
-      : `${t.roundLabel}${t.readyCount ? ` — ${t.readyCount} match${t.readyCount === 1 ? "" : "es"} ready` : ""}`;
+    const playerCount = t.playerCount != null ? t.playerCount : (Array.isArray(t.players) ? t.players.length : 0);
+
+    const statusText = isDone
+
+      ? `Finished${champName ? " — champion: " + champName : ""}`
+
+      : `${t.roundLabel || "Active"}${t.readyCount ? ` — ${t.readyCount} match${t.readyCount === 1 ? "" : "es"} ready` : ""}`;
 
     row.innerHTML =
 
       `<div class="tor-main"><div class="tor-name">${escapeHtml(t.name)}</div>` +
 
-      `<div class="tor-meta">${t.playerCount} players &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
+      `<div class="tor-meta">${playerCount} players &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
 
-      `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>`;
+      `<div style="display:flex;gap:8px;flex-shrink:0;">` +
+
+        `<button type="button" class="btn-secondary tor-bracket-btn" data-tid="${t.id}">Bracket</button>` +
+
+        `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>` +
+
+      `</div>`;
+
+    row.querySelector(".tor-bracket-btn").addEventListener("click", () => viewTournamentBracket(t.id));
 
     row.querySelector(".tor-join-btn").addEventListener("click", () => attemptJoin(t.id));
 
@@ -6135,7 +6205,7 @@ async function attemptJoin(tournamentId) {
 
   if (!data.ok) {
 
-    errEl.textContent = data.error || "Couldn't join that tournament.";
+    errEl.textContent = data.error || data.detail || "Couldn't join that tournament.";
 
     errEl.hidden = false;
 

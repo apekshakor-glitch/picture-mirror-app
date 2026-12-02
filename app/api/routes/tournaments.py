@@ -101,7 +101,10 @@ def advance_winner(tournament: dict, match: dict) -> None:
     # Check if final round was won
     if next_round_idx >= len(bracket):
         tournament["status"] = "completed"
-        tournament["champion"] = match.get("winner")
+        winner = match.get("winner")
+        tournament["champion"] = winner
+        if isinstance(winner, dict):
+            tournament["championId"] = winner.get("id")
         return
 
     next_match_idx = match["matchIndex"] // 2
@@ -131,6 +134,38 @@ def _find_match(tournament: dict, match_id: str) -> Optional[dict]:
     return None
 
 
+def _enrich_tournament_summary(t: dict) -> dict:
+    """Adds computed display metadata expected by frontend tournament lists & brackets."""
+    bracket = t.get("bracket") or []
+    ready_count = 0
+    active_round_idx = max(0, len(bracket) - 1) if bracket else 0
+    found_active = False
+
+    for r_idx, rnd in enumerate(bracket):
+        for m in rnd:
+            st = m.get("status")
+            if st in ("ready", "active"):
+                ready_count += 1
+                if not found_active:
+                    active_round_idx = r_idx
+                    found_active = True
+            elif st == "pending" and not found_active:
+                active_round_idx = r_idx
+                found_active = True
+
+    champ = t.get("champion")
+    champ_name = champ.get("name") if isinstance(champ, dict) else t.get("championName")
+    champ_id = champ.get("id") if isinstance(champ, dict) else t.get("championId")
+
+    enriched = dict(t)
+    enriched["playerCount"] = len(t.get("players") or [])
+    enriched["readyCount"] = ready_count
+    enriched["roundLabel"] = round_name_for_bracket(bracket, active_round_idx) if bracket else "Match"
+    enriched["championId"] = champ_id
+    enriched["championName"] = champ_name
+    return enriched
+
+
 # --- Endpoints ---
 
 @router.get("")
@@ -142,7 +177,7 @@ def list_tournaments(game: Optional[str] = None, db: Session = Depends(get_db)):
         tournaments = [t for t in tournaments if t.get("game") == game]
     # Sort descending by creation time
     tournaments.sort(key=lambda t: t.get("createdAt", 0), reverse=True)
-    return {"tournaments": tournaments}
+    return {"tournaments": [_enrich_tournament_summary(t) for t in tournaments]}
 
 
 @router.post("/create")
@@ -233,7 +268,7 @@ def get_tournament(tournament_id: str, db: Session = Depends(get_db)):
     tournament = t_dict.get(tournament_id.strip().upper())
     if not tournament:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found.")
-    return {"ok": True, "tournament": tournament}
+    return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
 
 
 @router.post("/{tournament_id}/join")

@@ -310,6 +310,10 @@
         Start Game &rarr;
       </button>
 
+      <button id="btn-goto-pm-tournaments" class="btn-secondary" type="button" style="width: 100%; margin-top: 10px; padding: 14px; font-size: 1rem;">
+        🏆 Picture Mirror Tournaments (Create / Join) &rarr;
+      </button>
+
       <div style="margin-top: 18px; text-align: center;">
         <button id="btn-goto-arcade-hub" class="link-btn" type="button">Explore All Arcade Games &amp; Tournaments &rarr;</button>
       </div>
@@ -407,6 +411,8 @@
     <div class="hub-header hub-header-compact">
       <div class="hub-header-links">
         <button class="link-btn back-link" data-back="wings">&larr; Back to DaRI AI home</button>
+        <span class="hub-header-sep">&middot;</span>
+        <button id="btn-hub-tournaments" class="link-btn" type="button">🏆 Tournaments</button>
         <span class="hub-header-sep">&middot;</span>
         <button id="btn-view-profiles" class="link-btn" type="button">Player profiles</button>
       </div>
@@ -608,7 +614,7 @@
        on this WiFi by entering your player ID + the tournament's ID -->
   <section id="screen-tournament-hub" class="screen">
     <div class="card wide">
-      <button class="link-btn back-link" data-back="rules">&larr; Back</button>
+      <button class="link-btn back-link" data-back="picture-mirror-setup">&larr; Back to Picture Mirror</button>
       <h1>Prompt Mirror tournaments</h1>
       <p class="muted">Create a new tournament, or join one that's already running on this WiFi and play your matches from your own device.</p>
 
@@ -675,7 +681,7 @@
        are played by joining (see the tournament hub), not from here. -->
   <section id="screen-tournament-bracket" class="screen">
     <div class="card wide">
-      <button class="link-btn back-link" data-back="hub">&larr; Back to arcade</button>
+      <button class="link-btn back-link" data-back="tournament-hub">&larr; Back to tournaments</button>
       <h1 id="tournament-fixture-name">Tournament fixture</h1>
       <p class="muted">Tournament ID: <strong id="tournament-fixture-id"></strong> &mdash; share this (and each player's own player ID) so they can join and play their matches from their own device.</p>
       <div id="bracket-champion-banner" class="champion-block" hidden></div>
@@ -1653,6 +1659,6 @@
   </button>
 </nav>
 
-<script src="app.js?v=20261130_01"></script>
+<script src="app.js?v=20261202_01"></script>
 </body>
 </html>

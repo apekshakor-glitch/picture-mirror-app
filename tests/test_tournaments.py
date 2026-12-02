@@ -257,3 +257,35 @@ def test_match_tiebreaker_flag():
     assert match["status"] == "active"
     assert match["needsTiebreaker"] is True
 
+
+def test_list_tournaments_enriched_summary():
+    """Verify list_tournaments includes frontend summary fields (playerCount, roundLabel, readyCount, championName)."""
+    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    db = MockTournamentDB([admin])
+
+    bracket = [
+        [
+            {"matchIndex": 0, "playerA": {"id": "P1", "name": "Alice"}, "playerB": {"id": "P2", "name": "Bob"}, "status": "ready"}
+        ]
+    ]
+    create_tournament(
+        TournamentCreateRequest(
+            name="Quick Cup",
+            adminPlayerId="P9",
+            game="prompt-mirror",
+            levels=[1],
+            players=[{"id": "P1", "name": "Alice"}, {"id": "P2", "name": "Bob"}],
+            bracket=bracket,
+        ),
+        db=db,
+    )
+
+    listed = list_tournaments(game="prompt-mirror", db=db)
+    assert len(listed["tournaments"]) == 1
+    t = listed["tournaments"][0]
+    assert t["playerCount"] == 2
+    assert t["readyCount"] == 1
+    assert t["roundLabel"] == "Final"
+    assert t["championName"] is None
+
+
