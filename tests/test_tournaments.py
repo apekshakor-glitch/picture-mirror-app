@@ -8,12 +8,16 @@ from app.api.routes.tournaments import (
     list_tournaments,
     get_tournament,
     join_tournament,
+    leave_tournament_lobby,
+    start_tournament_lobby,
     get_match,
     start_subround,
     submit_subround_prompt,
     submit_subround_result,
     TournamentCreateRequest,
     TournamentJoinRequest,
+    TournamentLeaveRequest,
+    TournamentStartRequest,
     SubroundStartRequest,
     SubroundPromptRequest,
     SubroundResultRequest,
@@ -287,5 +291,73 @@ def test_list_tournaments_enriched_summary():
     assert t["readyCount"] == 1
     assert t["roundLabel"] == "Final"
     assert t["championName"] is None
+
+
+def test_lobby_join_leave_and_host_start_flow():
+    """Verify creating an open lobby, dynamic player join/leave, admin-only start, and bracket generation."""
+    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    p1 = Player(id="P1", name="Alice", email="a@test.com", role="participant")
+    p2 = Player(id="P2", name="Bob", email="b@test.com", role="participant")
+    p3 = Player(id="P3", name="Charlie", email="c@test.com", role="participant")
+    db = MockTournamentDB([admin, p1, p2, p3])
+
+    # 1. Host creates open lobby without specifying players or bracket
+    created = create_tournament(
+        TournamentCreateRequest(
+            name="PSG Tech Open",
+            adminPlayerId="P9",
+            game="prompt-mirror",
+            levels=[1, 2],
+        ),
+        db=db,
+    )
+    assert created["ok"] is True
+    t = created["tournament"]
+    tid = t["id"]
+    assert t["status"] == "lobby"
+    assert t["playerCount"] == 0
+    assert t["roundLabel"] == "Lobby — open to join"
+
+    # 2. Cannot start with < 2 players
+    j1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    assert j1["ok"] is True
+    assert j1["state"] == "lobby"
+    assert j1["tournament"]["playerCount"] == 1
+
+    with pytest.raises(HTTPException) as exc_too_few:
+        start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P9"), db=db)
+    assert exc_too_few.value.status_code == 400
+
+    # 3. More players join dynamically (joining twice is deduplicated)
+    join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db)
+    j3 = join_tournament(tid, TournamentJoinRequest(playerId="P3"), db=db)
+    assert j3["tournament"]["playerCount"] == 3
+
+    # Test leave & re-join
+    left = leave_tournament_lobby(tid, TournamentLeaveRequest(playerId="P3"), db=db)
+    assert left["ok"] is True
+    assert left["tournament"]["playerCount"] == 2
+    join_tournament(tid, TournamentJoinRequest(playerId="P3"), db=db)
+
+    # 4. Non-admin cannot start tournament
+    with pytest.raises(HTTPException) as exc_forbidden:
+        start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P1"), db=db)
+    assert exc_forbidden.value.status_code == 403
+
+    # 5. Admin starts tournament -> bracket built for 3 players (2 rounds, 1 bye auto-resolved)
+    started = start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P9"), db=db)
+    assert started["ok"] is True
+    st = started["tournament"]
+    assert st["status"] == "ready"
+    assert len(st["bracket"]) == 2
+    assert len(st["bracket"][0]) == 2  # 1 real match + 1 bye
+    assert len(st["bracket"][1]) == 1  # Final
+
+    # Joined players can now join into active play/waiting; late unregistered user is rejected
+    late = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db)
+    assert late["ok"] is False
+    assert "already started" in late["error"]
+
 
 

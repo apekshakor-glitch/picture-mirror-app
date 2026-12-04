@@ -4030,6 +4030,18 @@ async function init() {
 
   el("btn-generate-bracket").addEventListener("click", generateBracket);
 
+  if (el("btn-lobby-join")) {
+    el("btn-lobby-join").addEventListener("click", () => {
+      if (tstate.tournamentId) attemptJoin(tstate.tournamentId);
+    });
+  }
+  if (el("btn-lobby-leave")) {
+    el("btn-lobby-leave").addEventListener("click", leaveLobbyFromPanel);
+  }
+  if (el("btn-lobby-start-tournament")) {
+    el("btn-lobby-start-tournament").addEventListener("click", startTournamentFromLobby);
+  }
+
   el("btn-new-tournament-from-bracket").addEventListener("click", () => {
 
     stopPolling();
@@ -5678,127 +5690,25 @@ async function generateBracket() {
 
   errEl.hidden = true;
 
-  const names = tstate.players.map((p) => (p.name || "").trim());
-
-  if (tstate.players.length < 2 || names.some((n) => !n)) {
-
-    errEl.textContent = "Give every player a name (at least 2 players).";
-
-    errEl.hidden = false;
-
-    return;
-
-  }
-
-  tstate.players.forEach((p, i) => { p.name = names[i]; });
-
-
-
-  await resolveTournamentPlayers(tstate.players);
-
-  const dupe = findDuplicateProfilePlayers(tstate.players);
-
-  if (dupe) {
-
-    errEl.textContent = `"${dupe[0].name}" and "${dupe[1].name}" are the same player profile (ID ${dupe[0].profileId}). Give each player a distinct name or ID before starting.`;
-
-    errEl.hidden = false;
-
-    return;
-
-  }
-
-  await postTournamentStartEvents(tstate.players, GAME_PROMPT_MIRROR);
-
-
-
-  const shuffled = shuffle(tstate.players);
-
-  const n = shuffled.length;
-
-  const size = nextPowerOfTwo(n);
-
-  const byes = size - n;
-
-
-
-  // Round 1 slots: `byes` bye-slots (one player, auto-advances) and the
-
-  // rest are real 2-player matches, all placed in random order so byes
-
-  // aren't clustered.
-
-  const byePlayers = shuffled.slice(0, byes);
-
-  const matchPlayers = shuffled.slice(byes);
-
-  const slotDescriptors = byePlayers.map((p) => ({ players: [p, null] }));
-
-  for (let i = 0; i < matchPlayers.length; i += 2) {
-
-    slotDescriptors.push({ players: [matchPlayers[i], matchPlayers[i + 1]] });
-
-  }
-
-  const orderedSlots = shuffle(slotDescriptors);
-
-  const round1 = orderedSlots.map((slot, idx) => makeMatch(0, idx, slot.players[0], slot.players[1]));
-
-
-
-  const rounds = [round1];
-
-  let prevCount = round1.length;
-
-  let r = 1;
-
-  while (prevCount > 1) {
-
-    const count = prevCount / 2;
-
-    const round = [];
-
-    for (let i = 0; i < count; i++) round.push(makeMatch(r, i, null, null));
-
-    rounds.push(round);
-
-    prevCount = count;
-
-    r++;
-
-  }
-
-
-
-  tstate.bracket = rounds;
-
-
-
-  // Auto-resolve byes and propagate them forward immediately.
-
-  round1.forEach((m) => {
-
-    if (m.status === "bye") resolveByeMatch(m);
-
-  });
-
-
-
   const name = (el("input-tournament-name").value || "").trim() ||
 
-    `${tstate.players[0].name}'s tournament`;
-
-
-
-  errEl.hidden = true;
+    `${identity.name || "Host"}'s tournament`;
 
   try {
 
-    const tournament = await createTournamentOnServer(name, tstate.levels, tstate.players, tstate.bracket);
+    const tournament = await createTournamentOnServer(name, tstate.levels, [], []);
 
     tstate.tournamentId = tournament.id;
 
     tstate.tournamentName = tournament.name;
+
+    tstate.watchingLobby = true;
+
+    showScreen("tournament-bracket");
+
+    renderBracket(tournament);
+
+    startPolling(refreshBracketFromServer, 2500);
 
   } catch (e) {
 
@@ -5806,15 +5716,7 @@ async function generateBracket() {
 
     errEl.hidden = false;
 
-    return;
-
   }
-
-
-
-  showScreen("tournament-bracket");
-
-  startPolling(refreshBracketFromServer, 3000);
 
 }
 
@@ -6028,7 +5930,28 @@ async function refreshBracketFromServer() {
 
   if (!data.ok) return;
 
-  renderBracket(data.tournament);
+  const tournament = data.tournament;
+
+  if (tstate.watchingLobby && tournament.status !== "lobby") {
+
+    tstate.watchingLobby = false;
+
+    renderBracket(tournament);
+
+    const amJoined = !!identity.id && Array.isArray(tournament.players) &&
+      tournament.players.some((p) => (p.id || "").toLowerCase() === identity.id.toLowerCase());
+
+    if (amJoined) {
+
+      await attemptJoin(tournament.id);
+
+    }
+
+    return;
+
+  }
+
+  renderBracket(tournament);
 
 }
 
@@ -6040,13 +5963,97 @@ function renderBracket(tournament) {
 
   el("tournament-fixture-id").textContent = tournament.id;
 
-
+  const lobbyPanel = el("tournament-lobby-panel");
 
   const wrap = el("bracket-view");
 
+  const banner = el("bracket-champion-banner");
+
+  if (tournament.status === "lobby") {
+
+    tstate.watchingLobby = true;
+
+    if (lobbyPanel) lobbyPanel.hidden = false;
+
+    if (wrap) wrap.hidden = true;
+
+    if (banner) banner.hidden = true;
+
+    if (el("lobby-action-error")) el("lobby-action-error").hidden = true;
+
+    const players = Array.isArray(tournament.players) ? tournament.players : [];
+
+    if (el("lobby-player-count")) el("lobby-player-count").textContent = String(players.length);
+
+    const chipsWrap = el("lobby-player-chips");
+
+    if (chipsWrap) {
+
+      chipsWrap.innerHTML = "";
+
+      if (players.length === 0) {
+
+        chipsWrap.innerHTML = `<span class="hint">No players have joined yet.</span>`;
+
+      } else {
+
+        players.forEach((p) => {
+
+          const chip = document.createElement("span");
+
+          const isMe = !!identity.id && (p.id || "").toLowerCase() === identity.id.toLowerCase();
+
+          chip.className = "player-status-chip" + (isMe ? " done" : " current");
+
+          chip.textContent = p.name + (isMe ? " (you)" : "");
+
+          chipsWrap.appendChild(chip);
+
+        });
+
+      }
+
+    }
+
+    const isInLobby = !!identity.id && players.some((p) => (p.id || "").toLowerCase() === identity.id.toLowerCase());
+
+    const isAdmin = identity.role === "admin";
+
+    if (el("btn-lobby-join")) el("btn-lobby-join").hidden = isInLobby || !identity.id;
+
+    if (el("btn-lobby-leave")) el("btn-lobby-leave").hidden = !isInLobby;
+
+    if (el("lobby-participant-wait-note")) el("lobby-participant-wait-note").hidden = !isInLobby || isAdmin;
+
+    const startBtn = el("btn-lobby-start-tournament");
+
+    if (startBtn) {
+
+      startBtn.hidden = !isAdmin;
+
+      startBtn.disabled = players.length < 2;
+
+      startBtn.textContent = players.length < 2
+
+        ? "Waiting for at least 2 players..."
+
+        : `Start Tournament (${players.length} players) →`;
+
+    }
+
+    return;
+
+  }
+
+  tstate.watchingLobby = false;
+
+  if (lobbyPanel) lobbyPanel.hidden = true;
+
+  if (wrap) wrap.hidden = false;
+
   wrap.innerHTML = "";
 
-  tournament.bracket.forEach((round) => {
+  (tournament.bracket || []).forEach((round) => {
 
     const col = document.createElement("div");
 
@@ -6094,8 +6101,6 @@ function renderBracket(tournament) {
 
 
 
-  const banner = el("bracket-champion-banner");
-
   let champName = tournament.championName || (tournament.champion && tournament.champion.name) || "";
 
   if (!champName && tournament.championId && tournament.players) {
@@ -6134,13 +6139,138 @@ function renderBracket(tournament) {
 
 
 
+async function leaveLobbyFromPanel() {
+
+  if (!tstate.tournamentId || !identity.id) return;
+
+  const errEl = el("lobby-action-error");
+
+  if (errEl) errEl.hidden = true;
+
+  try {
+
+    const res = await fetch(`/api/tournaments/${tstate.tournamentId}/leave`, {
+
+      method: "POST",
+
+      headers: { "Content-Type": "application/json" },
+
+      body: JSON.stringify({ playerId: identity.id }),
+
+    });
+
+    const data = await res.json();
+
+    if (data.ok && data.tournament) {
+
+      renderBracket(data.tournament);
+
+    } else if (errEl) {
+
+      errEl.textContent = data.error || data.detail || "Could not leave lobby.";
+
+      errEl.hidden = false;
+
+    }
+
+  } catch (e) {
+
+    if (errEl) {
+
+      errEl.textContent = "Couldn't reach the server.";
+
+      errEl.hidden = false;
+
+    }
+
+  }
+
+}
+
+async function startTournamentFromLobby() {
+
+  if (!tstate.tournamentId || !identity.id) return;
+
+  const errEl = el("lobby-action-error");
+
+  if (errEl) errEl.hidden = true;
+
+  const startBtn = el("btn-lobby-start-tournament");
+
+  if (startBtn) startBtn.disabled = true;
+
+  try {
+
+    const res = await fetch(`/api/tournaments/${tstate.tournamentId}/start`, {
+
+      method: "POST",
+
+      headers: { "Content-Type": "application/json" },
+
+      body: JSON.stringify({ adminPlayerId: identity.id }),
+
+    });
+
+    const data = await res.json();
+
+    if (!data.ok) {
+
+      if (errEl) {
+
+        errEl.textContent = data.error || data.detail || "Could not start tournament.";
+
+        errEl.hidden = false;
+
+      }
+
+      if (startBtn) startBtn.disabled = false;
+
+      return;
+
+    }
+
+    const tournament = data.tournament;
+
+    tstate.watchingLobby = false;
+
+    const amJoined = Array.isArray(tournament.players) &&
+      tournament.players.some((p) => (p.id || "").toLowerCase() === identity.id.toLowerCase());
+
+    if (amJoined) {
+
+      await attemptJoin(tournament.id);
+
+    } else {
+
+      renderBracket(tournament);
+
+    }
+
+  } catch (e) {
+
+    if (errEl) {
+
+      errEl.textContent = "Couldn't reach the server.";
+
+      errEl.hidden = false;
+
+    }
+
+    if (startBtn) startBtn.disabled = false;
+
+  }
+
+}
+
 function viewTournamentBracket(tournamentId) {
 
   tstate.tournamentId = tournamentId;
 
+  tstate.watchingLobby = false;
+
   showScreen("tournament-bracket");
 
-  startPolling(refreshBracketFromServer, 3000);
+  startPolling(refreshBracketFromServer, 2500);
 
 }
 
@@ -6176,27 +6306,39 @@ async function refreshOpenTournaments() {
 
     row.className = "tournament-open-row";
 
+    const isLobby = t.status === "lobby";
+
     const isDone = t.status === "done" || t.status === "completed";
 
     const champName = t.championName || (t.champion && t.champion.name) || "";
 
     const playerCount = t.playerCount != null ? t.playerCount : (Array.isArray(t.players) ? t.players.length : 0);
 
-    const statusText = isDone
+    const statusText = isLobby
 
-      ? `Finished${champName ? " — champion: " + champName : ""}`
+      ? "Lobby — open to join"
 
-      : `${t.roundLabel || "Active"}${t.readyCount ? ` — ${t.readyCount} match${t.readyCount === 1 ? "" : "es"} ready` : ""}`;
+      : isDone
+
+        ? `Finished${champName ? " — champion: " + champName : ""}`
+
+        : `${t.roundLabel || "Active"}${t.readyCount ? ` — ${t.readyCount} match${t.readyCount === 1 ? "" : "es"} ready` : ""}`;
+
+    const countLabel = isLobby
+
+      ? `${playerCount} player${playerCount === 1 ? "" : "s"} in lobby`
+
+      : `${playerCount} players`;
 
     row.innerHTML =
 
       `<div class="tor-main"><div class="tor-name">${escapeHtml(t.name)}</div>` +
 
-      `<div class="tor-meta">${playerCount} players &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
+      `<div class="tor-meta">${countLabel} &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
 
       `<div style="display:flex;gap:8px;flex-shrink:0;">` +
 
-        `<button type="button" class="btn-secondary tor-bracket-btn" data-tid="${t.id}">Bracket</button>` +
+        `<button type="button" class="btn-secondary tor-bracket-btn" data-tid="${t.id}">${isLobby ? "Lobby" : "Bracket"}</button>` +
 
         `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>` +
 
@@ -6244,7 +6386,7 @@ async function attemptJoin(tournamentId) {
 
       headers: { "Content-Type": "application/json" },
 
-      body: JSON.stringify({ playerId: identity.id }),
+      body: JSON.stringify({ playerId: identity.id, playerName: identity.name }),
 
     });
 
@@ -6265,6 +6407,24 @@ async function attemptJoin(tournamentId) {
     errEl.textContent = data.error || data.detail || "Couldn't join that tournament.";
 
     errEl.hidden = false;
+
+    return;
+
+  }
+
+  if (data.state === "lobby") {
+
+    tstate.tournamentId = tournamentId;
+
+    tstate.tournamentName = data.tournamentName;
+
+    tstate.watchingLobby = true;
+
+    showScreen("tournament-bracket");
+
+    if (data.tournament) renderBracket(data.tournament);
+
+    startPolling(refreshBracketFromServer, 2500);
 
     return;
 

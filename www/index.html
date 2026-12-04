@@ -671,23 +671,22 @@
     </div>
   </section>
 
-  <!-- TOURNAMENT SETUP: enter the players and name the tournament -->
+  <!-- TOURNAMENT SETUP: create an open tournament lobby -->
   <section id="screen-tournament-setup" class="screen">
     <div class="card narrow">
       <button class="link-btn back-link" data-back="tournament-hub">&larr; Back</button>
-      <h1>Create tournament</h1>
-      <p class="muted">Add every player, then generate the fixture. It's a random single-elimination knockout &mdash; if the player count isn't a power of two, some players randomly get a first-round bye. Each match plays through the difficulty levels you pick below, in order, and whoever's cumulative score is higher advances. Once created, every player joins and plays their own matches from their own device.</p>
+      <h1>Create tournament lobby</h1>
+      <p class="muted">Create a tournament room that players can see and join directly from their own devices. Pick a name and match format below &mdash; once everyone arrives in the lobby, click Start Tournament to generate the knockout bracket.</p>
 
       <label for="input-tournament-name">Tournament name</label>
       <input id="input-tournament-name" type="text" placeholder="e.g. Friday Showdown" autocomplete="off">
 
-      <p class="hint">Type a player's name, or their player ID if they have one (useful when two players share a name).</p>
-      <div id="tournament-player-list" class="player-list"></div>
-      <button id="btn-add-player" class="btn-secondary" type="button">+ Add player</button>
-
-      <label for="bulk-player-names">Or paste a list (one name per line)</label>
-      <textarea id="bulk-player-names" rows="4" placeholder="Alice&#10;Bob&#10;Charlie&#10;Dana"></textarea>
-      <button id="btn-bulk-add-players" class="btn-secondary" type="button">Add these players</button>
+      <div hidden>
+        <div id="tournament-player-list" class="player-list"></div>
+        <button id="btn-add-player" class="btn-secondary" type="button">+ Add player</button>
+        <textarea id="bulk-player-names" rows="4"></textarea>
+        <button id="btn-bulk-add-players" class="btn-secondary" type="button">Add these players</button>
+      </div>
 
       <label>Match format</label>
       <div class="level-picker" id="tournament-level-picker">
@@ -707,18 +706,34 @@
       <p class="hint">Tap a level to include or leave out that round &mdash; at least one must stay on. Each match is best-of-however-many you pick, played in that order (e.g. Easy only = 1 round; Easy + Medium = 2 rounds).</p>
 
       <p id="tournament-setup-error" class="error" hidden></p>
-      <button id="btn-generate-bracket" class="btn-primary">Generate fixture</button>
+      <button id="btn-generate-bracket" class="btn-primary">Create Tournament Lobby &rarr;</button>
     </div>
   </section>
 
-  <!-- TOURNAMENT BRACKET: a live dashboard of the fixture. Auto-refreshes
-       as players finish their matches from their own devices - matches
-       are played by joining (see the tournament hub), not from here. -->
+  <!-- TOURNAMENT BRACKET / LOBBY: a live dashboard of the lobby or fixture. Auto-refreshes
+       as players join the lobby and finish matches from their own devices. -->
   <section id="screen-tournament-bracket" class="screen">
     <div class="card wide">
       <button class="link-btn back-link" data-back="tournament-hub">&larr; Back to tournaments</button>
       <h1 id="tournament-fixture-name">Tournament fixture</h1>
-      <p class="muted">Tournament ID: <strong id="tournament-fixture-id"></strong> &mdash; share this (and each player's own player ID) so they can join and play their matches from their own device.</p>
+      <p class="muted">Tournament ID: <strong id="tournament-fixture-id"></strong> &mdash; share this with players so they can find and join from their own device.</p>
+
+      <div id="tournament-lobby-panel" hidden>
+        <div class="reveal-box" style="margin-bottom: 16px;">
+          <span class="reveal-label">Lobby open &mdash; waiting for players</span>
+          <p id="lobby-status-text" class="hint" style="margin: 6px 0 0;">Players can open Tournaments on their own device and click Join to enter.</p>
+        </div>
+        <label>Players in lobby (<span id="lobby-player-count">0</span>)</label>
+        <div id="lobby-player-chips" class="player-status-list"></div>
+        <p id="lobby-action-error" class="error" hidden></p>
+        <div class="result-actions" style="flex-wrap: wrap; gap: 10px; margin-top: 16px;">
+          <button id="btn-lobby-join" class="btn-secondary" type="button" hidden>Join Lobby as Player</button>
+          <button id="btn-lobby-leave" class="btn-secondary" type="button" hidden>Leave Lobby</button>
+          <button id="btn-lobby-start-tournament" class="btn-primary" type="button" hidden>Start Tournament &rarr;</button>
+        </div>
+        <p id="lobby-participant-wait-note" class="hint" hidden>You&rsquo;re in the lobby! Hang tight &mdash; your match will open automatically as soon as the host starts the tournament.</p>
+      </div>
+
       <div id="bracket-champion-banner" class="champion-block" hidden></div>
       <div id="bracket-view" class="bracket-view"></div>
       <div class="result-actions">
@@ -1694,6 +1709,6 @@
   </button>
 </nav>
 
-<script src="app.js?v=20261204_01"></script>
+<script src="app.js?v=20261204_02"></script>
 </body>
 </html>
