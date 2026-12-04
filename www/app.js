@@ -2180,7 +2180,10 @@ function showScreen(name) {
 
   document.querySelectorAll(".bottom-nav-item").forEach((btn) => {
 
-    btn.classList.toggle("active", btn.dataset.nav === name);
+    const isPictureMirrorSubscreen = btn.dataset.nav === "picture-mirror-mode" &&
+      (name === "picture-mirror-mode" || name === "picture-mirror-setup" || name === "tournament-hub");
+
+    btn.classList.toggle("active", btn.dataset.nav === name || isPictureMirrorSubscreen);
 
   });
 
@@ -2436,7 +2439,27 @@ function setMode(mode) {
 
 
 
+let pmModeOrigin = "wings";
+
+function openPictureMirrorMode(origin) {
+
+  pmModeOrigin = origin || "wings";
+
+  const backBtn = el("btn-pm-mode-back");
+
+  if (backBtn) {
+
+    backBtn.innerHTML = pmModeOrigin === "hub" ? "&larr; Back to arcade" : "&larr; Back to Home";
+
+  }
+
+  showScreen("picture-mirror-mode");
+
+}
+
 function openPictureMirrorTournamentHub() {
+
+  setMode("tournament");
 
   el("tournament-join-error").hidden = true;
 
@@ -3673,13 +3696,43 @@ async function init() {
 
   // Home Screen — Day 2 Navigation Requirements:
 
-  // Gaming Arcade -> Picture Mirror Setup Screen
+  // Gaming Arcade -> Picture Mirror Mode Selection Screen (Solo vs Tournament)
 
   const btnGamingArcade = el("btn-enter-gaming-arcade") || (el("card-gaming-arcade") && el("card-gaming-arcade").querySelector("button"));
 
   if (btnGamingArcade) {
 
-    btnGamingArcade.addEventListener("click", () => showScreen("picture-mirror-setup"));
+    btnGamingArcade.addEventListener("click", () => openPictureMirrorMode("wings"));
+
+  }
+
+  if (el("btn-pm-mode-back")) {
+
+    el("btn-pm-mode-back").addEventListener("click", () => showScreen(pmModeOrigin || "wings"));
+
+  }
+
+  if (el("btn-pm-mode-solo")) {
+
+    el("btn-pm-mode-solo").addEventListener("click", () => {
+
+      setMode("solo");
+
+      showScreen("picture-mirror-setup");
+
+    });
+
+  }
+
+  if (el("btn-pm-mode-tournament")) {
+
+    el("btn-pm-mode-tournament").addEventListener("click", () => openPictureMirrorTournamentHub());
+
+  }
+
+  if (el("btn-pm-mode-all-games")) {
+
+    el("btn-pm-mode-all-games").addEventListener("click", () => showScreen("hub"));
 
   }
 
@@ -3863,6 +3916,10 @@ async function init() {
         if (navTarget === "setup" && identity.role !== "admin") {
           return;
         }
+        if (navTarget === "picture-mirror-mode") {
+          openPictureMirrorMode("wings");
+          return;
+        }
         if (navTarget === "player-profiles") renderPlayerProfiles();
         showScreen(navTarget);
       }
@@ -3913,7 +3970,7 @@ async function init() {
 
 
 
-  el("card-prompt-mirror").querySelector("button").addEventListener("click", () => showScreen("picture-mirror-setup"));
+  el("card-prompt-mirror").querySelector("button").addEventListener("click", () => openPictureMirrorMode("hub"));
 
   document.querySelectorAll("[data-back]").forEach((b) => {
 
