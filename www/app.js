@@ -3847,14 +3847,6 @@ async function init() {
 
 
 
-  if (el("btn-goto-pm-tournaments")) {
-
-    el("btn-goto-pm-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
-
-  }
-
-
-
   if (el("btn-hub-tournaments")) {
 
     el("btn-hub-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
