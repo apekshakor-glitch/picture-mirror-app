@@ -2424,7 +2424,7 @@ async function generateHiddenPromptAI(level, themeOverride) {
 
   const themeObj = THEMES[themeOverride || state.theme] || THEMES["cyberpunk"];
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -2432,7 +2432,6 @@ async function generateHiddenPromptAI(level, themeOverride) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -4257,7 +4256,7 @@ async function init() {
       const data = await res.json();
 
       if (data.has_key) {
-        state.apiKey = data.api_key;
+        state.apiKey = data.api_key || "server-managed";
         await resumeIdentityOrPrompt();
       } else {
         if (identity.role === "admin") {
@@ -4332,7 +4331,7 @@ async function saveApiKey() {
 
     if (!data.ok) throw new Error(data.error || data.detail || "Could not save key");
 
-    state.apiKey = key;
+    state.apiKey = "server-managed";
 
     await resumeIdentityOrPrompt();
 
@@ -4372,17 +4371,16 @@ async function generateImage(prompt) {
 
 
 
-  // Tier 1 & 2: OpenAI GPT Image Models (gpt-image-1-mini -> gpt-image-1.5 -> chatgpt-image-latest)
+  // Tier 1 & 2: OpenAI GPT Image Models via server proxy (/api/ai/images)
   if (state.apiKey) {
-    const openAiModels = [IMAGE_MODEL, "gpt-image-1.5", "chatgpt-image-latest"];
+    const openAiModels = [IMAGE_MODEL, "gpt-image-1.5", "chatgpt-image-latest", "dall-e-3"];
     for (const modelName of openAiModels) {
       try {
         console.log(`[DaRI Arcade] Generating AI image via OpenAI (${modelName}) for:`, cleanPrompt);
-        const res = await fetch("https://api.openai.com/v1/images/generations", {
+        const res = await fetch("/api/ai/images", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + state.apiKey,
           },
           body: JSON.stringify({
             model: modelName,
@@ -5370,11 +5368,10 @@ async function streamScore(origImg, genImg) {
     const origDataUrl = await ensureBase64DataUrl(origImg);
     const genDataUrl = await ensureBase64DataUrl(genImg);
 
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + state.apiKey,
       },
       body: JSON.stringify({
         model: SCORE_MODEL,
@@ -5494,7 +5491,7 @@ async function scoreImagesOnce(origImg, genImg) {
     const genDataUrl = await ensureBase64DataUrl(genImg);
 
 
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("/api/ai/chat", {
 
       method: "POST",
 
@@ -5502,7 +5499,6 @@ async function scoreImagesOnce(origImg, genImg) {
 
         "Content-Type": "application/json",
 
-        "Authorization": "Bearer " + state.apiKey,
 
       },
 
@@ -5606,11 +5602,10 @@ async function generateIdealPrompt(img) {
 
   try {
     const dataUrl = await ensureBase64DataUrl(img);
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + state.apiKey,
       },
       body: JSON.stringify({
         model: SCORE_MODEL,
@@ -7297,8 +7292,8 @@ async function driveAutoStart(match) {
       try {
         const keyRes = await fetch("/api/key");
         const keyData = await keyRes.json();
-        if (keyData.has_key && keyData.api_key) {
-          state.apiKey = keyData.api_key;
+        if (keyData.has_key) {
+          state.apiKey = keyData.api_key || "server-managed";
         }
       } catch (e) {}
     }
@@ -7841,7 +7836,7 @@ async function generateEmojiRoundAI(level) {
 
   const guidance = EMOJI_ROUND_LEVEL_GUIDANCE[level] || EMOJI_ROUND_LEVEL_GUIDANCE[1];
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -7849,7 +7844,6 @@ async function generateEmojiRoundAI(level) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -7971,7 +7965,7 @@ function parseEmojiAiGuessResponse(text) {
 
 async function generateEmojiAiGuess(emoji, category) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -7979,7 +7973,6 @@ async function generateEmojiAiGuess(emoji, category) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -8161,7 +8154,7 @@ function handleEmojiStartClick() {
 
 async function translateFallbackPhraseToEmoji(phrase) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -8169,7 +8162,6 @@ async function translateFallbackPhraseToEmoji(phrase) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -10187,7 +10179,7 @@ function handleCodeStartClick() {
 
 async function generateCode(promptText) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -10195,7 +10187,6 @@ async function generateCode(promptText) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -10273,7 +10264,7 @@ const CODE_REVERSE_PROMPT_SYSTEM =
 
 async function generateIdealCodePrompt(code) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -10281,7 +10272,6 @@ async function generateIdealCodePrompt(code) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -10763,7 +10753,7 @@ function setCodeScore(score) {
 
 async function streamCodeScore(origCode, genCode) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -10771,7 +10761,6 @@ async function streamCodeScore(origCode, genCode) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -10947,7 +10936,7 @@ async function streamCodeScore(origCode, genCode) {
 
 async function scoreCodeOnce(origCode, genCode) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -10955,7 +10944,6 @@ async function scoreCodeOnce(origCode, genCode) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -12721,7 +12709,7 @@ async function generateRepairTicketAI(level) {
 
   const archetype = REPAIR_ARCHETYPES[level] || REPAIR_ARCHETYPES[1];
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -12729,7 +12717,6 @@ async function generateRepairTicketAI(level) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -12847,7 +12834,7 @@ function parseRepairJson(raw) {
 
 async function generateExtraction(promptText, message) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -12855,7 +12842,6 @@ async function generateExtraction(promptText, message) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -12937,7 +12923,7 @@ async function generateIdealRepairPrompt(ticket) {
 
     "Rewrite the prompt so it satisfies every requirement.";
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -12945,7 +12931,6 @@ async function generateIdealRepairPrompt(ticket) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 

@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.routes.ai import router as ai_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.challenges import router as challenges_router
 from app.api.routes.health import router as health_router
@@ -110,6 +111,7 @@ def create_application() -> FastAPI:
     app.include_router(challenges_router)
     app.include_router(pictures_router)
     app.include_router(auth_router)
+    app.include_router(ai_router)
     app.include_router(players_router)
     app.include_router(tournaments_router)
 
