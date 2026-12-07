@@ -856,7 +856,7 @@ function applyAdminGating() {
 
   if (el("btn-change-key")) el("btn-change-key").hidden = !isAdmin;
 
-  if (el("bottom-nav-setup")) el("bottom-nav-setup").hidden = !isAdmin;
+  if (el("nav-vault-link")) el("nav-vault-link").hidden = !identity.id;
 
   el("btn-goto-create-tournament").hidden = !isAdmin;
 
@@ -2151,6 +2151,12 @@ function showScreen(name) {
 
   // navigated away from it.
 
+  // Strictly block entering any screen unless authenticated
+  if (name !== "identity" && !identity.id) {
+    console.warn("[Auth] Unauthenticated access blocked for screen:", name);
+    name = "identity";
+  }
+
   // Restrict screen-setup (API key configuration) to Dari Admins only
   if (name === "setup" && identity.role !== "admin") {
     console.warn("[Auth] Access to setup/API key configuration denied for non-admin role:", identity.role);
@@ -2170,24 +2176,9 @@ function showScreen(name) {
   if (el("btn-change-key")) {
     el("btn-change-key").hidden = !isAdmin || name === "setup" || name === "identity";
   }
-  if (el("bottom-nav-setup")) {
-    el("bottom-nav-setup").hidden = !isAdmin;
+  if (el("nav-vault-link")) {
+    el("nav-vault-link").hidden = !identity.id || name === "identity";
   }
-
-
-
-  // Update bottom navigation bar active state
-
-  document.querySelectorAll(".bottom-nav-item").forEach((btn) => {
-
-    const isPictureMirrorSubscreen = btn.dataset.nav === "picture-mirror-mode" &&
-      (name === "picture-mirror-mode" || name === "picture-mirror-setup" || name === "tournament-hub");
-
-    btn.classList.toggle("active", btn.dataset.nav === name || isPictureMirrorSubscreen);
-
-  });
-
-
 
   window.scrollTo(0, 0);
 
@@ -3847,6 +3838,14 @@ async function init() {
 
 
 
+  if (el("btn-goto-pm-tournaments")) {
+
+    el("btn-goto-pm-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
+
+  }
+
+
+
   if (el("btn-hub-tournaments")) {
 
     el("btn-hub-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
@@ -3894,31 +3893,6 @@ async function init() {
     });
 
   }
-
-
-
-  // Mobile Bottom Navigation Bar listeners
-
-  document.querySelectorAll("#mobile-bottom-nav .bottom-nav-item").forEach((btn) => {
-
-    btn.addEventListener("click", () => {
-
-      const navTarget = btn.dataset.nav;
-      if (navTarget) {
-        if (navTarget === "setup" && identity.role !== "admin") {
-          return;
-        }
-        if (navTarget === "picture-mirror-mode") {
-          openPictureMirrorMode("wings");
-          return;
-        }
-        if (navTarget === "player-profiles") renderPlayerProfiles();
-        showScreen(navTarget);
-      }
-
-    });
-
-  });
 
 
 
