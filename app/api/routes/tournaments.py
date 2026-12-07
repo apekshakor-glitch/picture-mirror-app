@@ -4,6 +4,7 @@ Stores and manages tournament brackets, match refereeing, and multiplayer event 
 Matches the contract expected by www/app.js.
 """
 
+import copy
 import json
 import logging
 import random
@@ -175,6 +176,10 @@ def _enrich_tournament_summary(t: dict) -> dict:
 
     levels_list = t.get("levels") or [1]
     enriched = dict(t)
+    enriched["bracket"] = [
+        [_redact_active_match_prompts(m) for m in rnd]
+        for rnd in bracket
+    ]
     enriched["playerCount"] = len(t.get("players") or [])
     enriched["readyCount"] = ready_count
     enriched["difficultyLevel"] = levels_list[0] if levels_list else 1
@@ -610,6 +615,15 @@ def delete_tournament(
     return {"ok": True, "deletedId": tid}
 
 
+def _redact_active_match_prompts(match: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a copy of a match with hiddenPrompt cleared on active subrounds."""
+    redacted = copy.deepcopy(match)
+    for sub in redacted.get("subRounds", []) or []:
+        if sub.get("status") != "done":
+            sub["hiddenPrompt"] = ""
+    return redacted
+
+
 @router.get("/{tournament_id}/matches/{match_id}")
 def get_match(tournament_id: str, match_id: str, db: Session = Depends(get_db)):
     """Fetch live match state for polling during gameplay."""
@@ -627,7 +641,7 @@ def get_match(tournament_id: str, match_id: str, db: Session = Depends(get_db)):
         "ok": True,
         "levels": tournament.get("levels", [1, 2, 3]),
         "theme": tournament.get("theme", "cyberpunk"),
-        "match": m,
+        "match": _redact_active_match_prompts(m),
     }
 
 

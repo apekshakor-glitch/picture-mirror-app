@@ -4376,7 +4376,7 @@ async function generateImage(prompt) {
     const openAiModels = [IMAGE_MODEL, "gpt-image-1.5", "chatgpt-image-latest", "dall-e-3"];
     for (const modelName of openAiModels) {
       try {
-        console.log(`[DaRI Arcade] Generating AI image via OpenAI (${modelName}) for:`, cleanPrompt);
+        console.log(`[DaRI Arcade] Generating AI image via OpenAI (${modelName})...`);
         const res = await fetch("/api/ai/images", {
           method: "POST",
           headers: {
@@ -4423,39 +4423,9 @@ async function generateImage(prompt) {
 
 
 
-  // Tier 2.5: Free Generative AI Engine (Pollinations AI) - Tested with 3.5s timeout
-  // Only returns if the image was successfully generated and returned (not 402/rate-limited)
-  try {
-    const seed = Math.floor(Math.random() * 10000000);
-    const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1024&height=1024&nologo=true&seed=${seed}`;
-    console.log("[DaRI Arcade] Checking Pollinations AI for:", cleanPrompt);
-    const pController = new AbortController();
-    const pTimeout = setTimeout(() => pController.abort(), 3500);
-    const pRes = await fetch(pollinationsUrl, { signal: pController.signal });
-    clearTimeout(pTimeout);
-    if (pRes.ok) {
-      const blob = await pRes.blob();
-      const b64 = await new Promise((resolve) => {
-        const r = new FileReader();
-        r.onloadend = () => resolve(r.result);
-        r.readAsDataURL(blob);
-      });
-      if (b64 && String(b64).startsWith("data:")) {
-        console.log("[DaRI Arcade] Generated AI image via Pollinations AI Engine");
-        return { kind: "b64", value: b64 };
-      }
-    } else {
-      console.warn(`[DaRI Arcade] Pollinations AI returned HTTP ${pRes.status} (rate limited or paywalled). Switching to visual search...`);
-    }
-  } catch (pErr) {
-    console.warn("[DaRI Arcade] Pollinations AI unavailable:", pErr.message || pErr);
-  }
-
-
-
   // Tier 3: Real High-Definition Subject Search (Matches actual prompt topics)
 
-  console.log("[DaRI Arcade] Fetching real image for prompt:", cleanPrompt);
+  console.log("[DaRI Arcade] Fetching fallback subject image...");
 
   try {
 

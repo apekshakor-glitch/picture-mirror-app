@@ -409,4 +409,55 @@ def test_delete_tournament_admin_only():
     assert len(list_tournaments(game="prompt-mirror", db=db)["tournaments"]) == 0
 
 
+def test_active_subround_hides_prompt_until_done():
+    """Verify get_match and get_tournament do not expose hiddenPrompt while subround is active."""
+    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    p1 = Player(id="P1", name="Alice", email="a@test.com", role="participant")
+    p2 = Player(id="P2", name="Bob", email="b@test.com", role="participant")
+    db = MockTournamentDB([admin, p1, p2])
+
+    t_res = create_tournament(
+        TournamentCreateRequest(name="Fair Cup", adminPlayerId="P9", levels=[1]),
+        db=db,
+    )
+    tid = t_res["tournament"]["id"]
+    join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db)
+    start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P9"), db=db)
+    match_id = "0:0"
+
+    start_subround(
+        tid,
+        match_id,
+        SubroundStartRequest(
+            playerId="P1",
+            index=0,
+            level=1,
+            hiddenPrompt="secret golden ringed planet",
+            originalImage={"kind": "url", "value": "img1"},
+        ),
+        db=db,
+    )
+
+    # Active subround -> hiddenPrompt redacted in match polling and tournament bracket
+    live_match = get_match(tid, match_id, db=db)["match"]
+    assert live_match["subRounds"][0]["status"] == "active"
+    assert live_match["subRounds"][0]["hiddenPrompt"] == ""
+
+    live_tournament = get_tournament(tid, db=db)["tournament"]
+    assert live_tournament["bracket"][0][0]["subRounds"][0]["hiddenPrompt"] == ""
+
+    # Complete the subround for both players
+    submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P1", prompt="planet"), db=db)
+    submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P2", prompt="saturn"), db=db)
+    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=80, feedback="Good"), db=db)
+    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=85, feedback="Better"), db=db)
+
+    # Done subround -> hiddenPrompt revealed for post-round review
+    done_match = get_match(tid, match_id, db=db)["match"]
+    assert done_match["subRounds"][0]["status"] == "done"
+    assert done_match["subRounds"][0]["hiddenPrompt"] == "secret golden ringed planet"
+
+
+
 
