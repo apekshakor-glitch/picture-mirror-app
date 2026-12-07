@@ -672,34 +672,57 @@
     <div class="card narrow">
       <button class="link-btn back-link" data-back="tournament-hub">&larr; Back</button>
       <h1>Create tournament lobby</h1>
-      <p class="muted">Create a tournament room that players can see and join directly from their own devices. Pick a name and match format below &mdash; once everyone arrives in the lobby, click Start Tournament to generate the knockout bracket.</p>
+      <p class="muted">Create an open tournament room &mdash; participants join directly on their own devices as they arrive. Once enough players have joined the lobby, click Start Tournament and every match begins at the same difficulty level.</p>
 
       <label for="input-tournament-name">Tournament name</label>
       <input id="input-tournament-name" type="text" placeholder="e.g. Friday Showdown" autocomplete="off">
 
-      <div hidden>
-        <div id="tournament-player-list" class="player-list"></div>
-        <button id="btn-add-player" class="btn-secondary" type="button">+ Add player</button>
-        <textarea id="bulk-player-names" rows="4"></textarea>
-        <button id="btn-bulk-add-players" class="btn-secondary" type="button">Add these players</button>
-      </div>
-
-      <label>Match format</label>
+      <label>Difficulty level (same for every round &amp; participant)</label>
       <div class="level-picker" id="tournament-level-picker">
         <button type="button" class="level-btn active" data-level="1">
           <span class="level-num">Level 1</span>
           <span class="level-tag">Easy</span>
         </button>
-        <button type="button" class="level-btn active" data-level="2">
+        <button type="button" class="level-btn" data-level="2">
           <span class="level-num">Level 2</span>
           <span class="level-tag">Medium</span>
         </button>
-        <button type="button" class="level-btn active" data-level="3">
+        <button type="button" class="level-btn" data-level="3">
           <span class="level-num">Level 3</span>
           <span class="level-tag">Hard</span>
         </button>
       </div>
-      <p class="hint">Tap a level to include or leave out that round &mdash; at least one must stay on. Each match is best-of-however-many you pick, played in that order (e.g. Easy only = 1 round; Easy + Medium = 2 rounds).</p>
+
+      <label>Rounds per match</label>
+      <div class="level-picker" id="tournament-rounds-picker">
+        <button type="button" class="level-btn" data-rounds="1">
+          <span class="level-num">1 Round</span>
+          <span class="level-tag">Quick match</span>
+        </button>
+        <button type="button" class="level-btn" data-rounds="2">
+          <span class="level-num">2 Rounds</span>
+          <span class="level-tag">Cumulative</span>
+        </button>
+        <button type="button" class="level-btn active" data-rounds="3">
+          <span class="level-num">3 Rounds</span>
+          <span class="level-tag">Standard</span>
+        </button>
+      </div>
+      <p class="hint">Every participant plays all rounds in every match at the same chosen difficulty level (highest cumulative score wins; tiebreaker plays if tied).</p>
+
+      <label for="tournament-theme-select">Theme (same across all rounds)</label>
+      <select id="tournament-theme-select">
+        <option value="cyberpunk">Cyberpunk Metropolis</option>
+        <option value="fantasy-forest">Mystical Fantasy</option>
+        <option value="oceanic-abyss">Oceanic Deep Abyss</option>
+        <option value="space-odyssey">Cosmic Space</option>
+        <option value="cozy-cafe">Cozy Autumn Cafe</option>
+        <option value="steampunk-workshop">Steampunk Workshop</option>
+        <option value="surrealist-dream">Surrealist Dream</option>
+        <option value="mythological-temple">Mythological Temple</option>
+        <option value="anime-street">Vibrant Anime</option>
+        <option value="retro-synthwave">Retro 80s Synthwave</option>
+      </select>
 
       <p id="tournament-setup-error" class="error" hidden></p>
       <button id="btn-generate-bracket" class="btn-primary">Create Tournament Lobby &rarr;</button>
@@ -716,10 +739,11 @@
 
       <div id="tournament-lobby-panel" hidden>
         <div class="reveal-box" style="margin-bottom: 16px;">
-          <span class="reveal-label">Lobby open &mdash; waiting for players</span>
-          <p id="lobby-status-text" class="hint" style="margin: 6px 0 0;">Players can open Tournaments on their own device and click Join to enter.</p>
+          <span class="reveal-label">Lobby open &mdash; waiting for participants</span>
+          <p id="lobby-config-summary" class="hint" style="margin: 6px 0 0; font-weight: 600; color: var(--text);"></p>
+          <p id="lobby-status-text" class="hint" style="margin: 4px 0 0;">Participants open Tournaments on their own device and click Join &mdash; no manual roster needed.</p>
         </div>
-        <label>Players in lobby (<span id="lobby-player-count">0</span>)</label>
+        <label>Joined participants (<span id="lobby-player-count">0</span>)</label>
         <div id="lobby-player-chips" class="player-status-list"></div>
         <p id="lobby-action-error" class="error" hidden></p>
         <div class="result-actions" style="flex-wrap: wrap; gap: 10px; margin-top: 16px;">
@@ -727,10 +751,11 @@
           <button id="btn-lobby-leave" class="btn-secondary" type="button" hidden>Leave Lobby</button>
           <button id="btn-lobby-start-tournament" class="btn-primary" type="button" hidden>Start Tournament &rarr;</button>
         </div>
-        <p id="lobby-participant-wait-note" class="hint" hidden>You&rsquo;re in the lobby! Hang tight &mdash; your match will open automatically as soon as the host starts the tournament.</p>
+        <p id="lobby-participant-wait-note" class="hint" hidden>You&rsquo;re in the lobby! Hang tight &mdash; your match will start automatically at the same difficulty level as soon as the admin starts the tournament.</p>
       </div>
 
       <div id="bracket-champion-banner" class="champion-block" hidden></div>
+      <div id="bracket-bye-banner" class="reveal-box" style="margin-bottom: 14px;" hidden></div>
       <div id="bracket-view" class="bracket-view"></div>
       <div class="result-actions">
         <button id="btn-new-tournament-from-bracket" class="btn-secondary">New tournament</button>
@@ -1681,6 +1706,6 @@
 
 </main>
 
-<script src="app.js?v=20261207_02"></script>
+<script src="app.js?v=20261207_03"></script>
 </body>
 </html>

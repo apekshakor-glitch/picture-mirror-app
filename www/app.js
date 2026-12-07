@@ -2053,17 +2053,19 @@ async function resumeIdentityOrPrompt() {
 
 const tstate = {
 
-  players: [],       // [{id, name}]
+  players: [],       // legacy unused local roster
 
   nextPlayerId: 1,
 
-  bracket: [],        // bracket[roundIndex] = [match, match, ...]; bracket[0] is round 1 -
+  bracket: [],
 
-  // used ONLY while locally computing a fresh fixture, before it's
+  difficultyLevel: 1, // single shared difficulty level (1, 2, or 3) across all rounds
 
-  // posted to the server (see generateBracket()).
+  roundCount: 3,      // number of rounds per match (all played at difficultyLevel)
 
-  levels: [1, 2, 3],   // which difficulty levels each match plays, in order
+  theme: "cyberpunk", // shared theme across all rounds
+
+  levels: [1, 1, 1],  // expanded levels array sent to backend: Array(roundCount).fill(difficultyLevel)
 
 
 
@@ -2087,6 +2089,12 @@ const tstate = {
 
   myRole: null,            // "a" or "b" within activeMatchId
 
+  matchTheme: "cyberpunk",
+
+  waitingRoleASubIdx: -1,
+
+  waitingRoleASince: 0,
+
   startingSubround: false, // guards against double-firing the "start next sub-round" race
 
   generatingMyEntry: false,// guards against double-submitting my own picture/score
@@ -2103,19 +2111,35 @@ const tstate = {
 
 
 
-function toggleTournamentLevel(n) {
+function syncTournamentLevels() {
 
-  if (tstate.levels.includes(n)) {
+  const lvl = Number(tstate.difficultyLevel) || 1;
 
-    if (tstate.levels.length === 1) return; // keep at least one level selected
+  const cnt = Math.max(1, Math.min(3, Number(tstate.roundCount) || 1));
 
-    tstate.levels = tstate.levels.filter((lvl) => lvl !== n);
+  tstate.levels = Array.from({ length: cnt }, () => lvl);
 
-  } else {
+}
 
-    tstate.levels = tstate.levels.concat(n).sort((a, b) => a - b);
 
-  }
+
+function setTournamentDifficulty(n) {
+
+  tstate.difficultyLevel = Number(n) || 1;
+
+  syncTournamentLevels();
+
+  renderTournamentLevelPicker();
+
+}
+
+
+
+function setTournamentRoundCount(cnt) {
+
+  tstate.roundCount = Math.max(1, Math.min(3, Number(cnt) || 1));
+
+  syncTournamentLevels();
 
   renderTournamentLevelPicker();
 
@@ -2127,9 +2151,23 @@ function renderTournamentLevelPicker() {
 
   document.querySelectorAll("#tournament-level-picker .level-btn").forEach((b) => {
 
-    b.classList.toggle("active", tstate.levels.includes(Number(b.dataset.level)));
+    b.classList.toggle("active", Number(b.dataset.level) === Number(tstate.difficultyLevel));
 
   });
+
+  document.querySelectorAll("#tournament-rounds-picker .level-btn").forEach((b) => {
+
+    b.classList.toggle("active", Number(b.dataset.rounds) === Number(tstate.roundCount));
+
+  });
+
+  const themeSelect = el("tournament-theme-select");
+
+  if (themeSelect && tstate.theme) {
+
+    themeSelect.value = tstate.theme;
+
+  }
 
 }
 
@@ -2196,11 +2234,11 @@ function pick(arr) {
 
 
 
-function buildHiddenPrompt(levelArg) {
+function buildHiddenPrompt(levelArg, themeOverride) {
 
   const lvl = levelArg || state.level || 1;
 
-  const themeObj = THEMES[state.theme] || THEMES["cyberpunk"];
+  const themeObj = THEMES[themeOverride || state.theme] || THEMES["cyberpunk"];
 
   const themeSubjects = (themeObj.subjects && themeObj.subjects[lvl]) || (themeObj.subjects && themeObj.subjects[1]);
 
@@ -2284,11 +2322,11 @@ const HIDDEN_PROMPT_LEVEL_GUIDANCE = {
 
 
 
-async function generateHiddenPromptAI(level) {
+async function generateHiddenPromptAI(level, themeOverride) {
 
   const guidance = HIDDEN_PROMPT_LEVEL_GUIDANCE[level] || HIDDEN_PROMPT_LEVEL_GUIDANCE[1];
 
-  const themeObj = THEMES[state.theme] || THEMES["cyberpunk"];
+  const themeObj = THEMES[themeOverride || state.theme] || THEMES["cyberpunk"];
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
 
@@ -2352,11 +2390,11 @@ async function generateHiddenPromptAI(level) {
 
 
 
-async function getHiddenPrompt(level) {
+async function getHiddenPrompt(level, themeOverride) {
 
   try {
 
-    const aiPrompt = await generateHiddenPromptAI(level);
+    const aiPrompt = await generateHiddenPromptAI(level, themeOverride);
 
     if (aiPrompt) return aiPrompt;
 
@@ -2370,7 +2408,7 @@ async function getHiddenPrompt(level) {
 
   }
 
-  return buildHiddenPrompt(level);
+  return buildHiddenPrompt(level, themeOverride);
 
 }
 
@@ -2496,15 +2534,7 @@ function goToCreateTournament() {
 
   tstate.tournamentName = null;
 
-  if (tstate.players.length === 0) {
-
-    addPlayerRow();
-
-    addPlayerRow();
-
-  }
-
-  renderPlayerList();
+  syncTournamentLevels();
 
   renderTournamentLevelPicker();
 
@@ -3976,15 +4006,27 @@ async function init() {
 
 
 
-  el("btn-add-player").addEventListener("click", () => addPlayerRow());
-
-  el("btn-bulk-add-players").addEventListener("click", bulkAddPlayers);
-
   document.querySelectorAll("#tournament-level-picker .level-btn").forEach((b) => {
 
-    b.addEventListener("click", () => toggleTournamentLevel(Number(b.dataset.level)));
+    b.addEventListener("click", () => setTournamentDifficulty(Number(b.dataset.level)));
 
   });
+
+  document.querySelectorAll("#tournament-rounds-picker .level-btn").forEach((b) => {
+
+    b.addEventListener("click", () => setTournamentRoundCount(Number(b.dataset.rounds)));
+
+  });
+
+  if (el("tournament-theme-select")) {
+
+    el("tournament-theme-select").addEventListener("change", (e) => {
+
+      tstate.theme = e.target.value || "cyberpunk";
+
+    });
+
+  }
 
   el("btn-generate-bracket").addEventListener("click", generateBracket);
 
@@ -5494,94 +5536,6 @@ async function generateIdealPrompt(img) {
   return state.hiddenPrompt || "A detailed visual representation matching the original scene.";
 }
 
-function addPlayerRow(name) {
-
-  if (tstate.players.length >= 64) return;
-
-  tstate.players.push({ id: tstate.nextPlayerId++, name: name || "" });
-
-  renderPlayerList();
-
-}
-
-
-
-function bulkAddPlayers() {
-
-  const raw = el("bulk-player-names").value;
-
-  const names = raw.split("\n").map((s) => s.trim()).filter(Boolean);
-
-  if (!names.length) return;
-
-  names.forEach((name) => addPlayerRow(name));
-
-  el("bulk-player-names").value = "";
-
-}
-
-
-
-function removePlayerRow(id) {
-
-  if (tstate.players.length <= 2) return;
-
-  tstate.players = tstate.players.filter((p) => p.id !== id);
-
-  renderPlayerList();
-
-}
-
-
-
-function renderPlayerList() {
-
-  const wrap = el("tournament-player-list");
-
-  wrap.innerHTML = "";
-
-  tstate.players.forEach((p, i) => {
-
-    const row = document.createElement("div");
-
-    row.className = "player-row";
-
-    row.innerHTML =
-
-      `<input type="text" data-player-id="${p.id}" list="player-name-list" placeholder="Player ${i + 1} name" value="${escapeHtml(p.name)}" autocomplete="off">` +
-
-      `<button type="button" class="remove-player-btn" data-remove-id="${p.id}" title="Remove player">&times;</button>`;
-
-    wrap.appendChild(row);
-
-  });
-
-  wrap.querySelectorAll("input[data-player-id]").forEach((input) => {
-
-    input.addEventListener("input", () => {
-
-      const id = Number(input.dataset.playerId);
-
-      const player = tstate.players.find((p) => p.id === id);
-
-      if (player) player.name = input.value;
-
-    });
-
-  });
-
-  wrap.querySelectorAll("[data-remove-id]").forEach((btn) => {
-
-    btn.disabled = tstate.players.length <= 2;
-
-    btn.addEventListener("click", () => removePlayerRow(Number(btn.dataset.removeId)));
-
-  });
-
-}
-
-
-
 // --- Bracket generation -------------------------------------------------
 
 
@@ -5648,13 +5602,23 @@ async function generateBracket() {
 
   errEl.hidden = true;
 
+  syncTournamentLevels();
+
+  const themeSelect = el("tournament-theme-select");
+
+  if (themeSelect && themeSelect.value) {
+
+    tstate.theme = themeSelect.value;
+
+  }
+
   const name = (el("input-tournament-name").value || "").trim() ||
 
     `${identity.name || "Host"}'s tournament`;
 
   try {
 
-    const tournament = await createTournamentOnServer(name, tstate.levels, [], []);
+    const tournament = await createTournamentOnServer(name, tstate.levels, [], [], tstate.theme);
 
     tstate.tournamentId = tournament.id;
 
@@ -5666,7 +5630,7 @@ async function generateBracket() {
 
     renderBracket(tournament);
 
-    startPolling(refreshBracketFromServer, 2500);
+    startPolling(refreshBracketFromServer, 2000);
 
   } catch (e) {
 
@@ -5680,19 +5644,9 @@ async function generateBracket() {
 
 
 
-// Posts the locally-computed fixture (seeding/byes/round structure - all
+// Posts a new tournament (or lobby when bracket is empty) to the server.
 
-// generated above, exactly as before) to the server so it becomes a named,
-
-// joinable tournament other players' own devices can see and play. Player
-
-// identity is each player's persistent profile id (the same short code
-
-// used everywhere else in the app), since that's what a player types in to
-
-// join their match from their own device.
-
-async function createTournamentOnServer(name, levels, players, bracket) {
+async function createTournamentOnServer(name, levels, players, bracket, theme) {
 
   const body = {
 
@@ -5703,6 +5657,8 @@ async function createTournamentOnServer(name, levels, players, bracket) {
     organizerId: identity.id,
 
     levels,
+
+    theme: theme || tstate.theme || "cyberpunk",
 
     players: players.map((p) => ({ id: p.profileId, name: p.name })),
 
@@ -5927,6 +5883,16 @@ function renderBracket(tournament) {
 
   const banner = el("bracket-champion-banner");
 
+  const byeBanner = el("bracket-bye-banner");
+
+  const lvls = Array.isArray(tournament.levels) && tournament.levels.length ? tournament.levels : [1];
+
+  const mainLvl = lvls[0] || 1;
+
+  const lvlInfo = LEVELS[mainLvl] || LEVELS[1];
+
+  const themeObj = THEMES[tournament.theme || "cyberpunk"] || THEMES["cyberpunk"];
+
   if (tournament.status === "lobby") {
 
     tstate.watchingLobby = true;
@@ -5936,6 +5902,15 @@ function renderBracket(tournament) {
     if (wrap) wrap.hidden = true;
 
     if (banner) banner.hidden = true;
+
+    if (byeBanner) byeBanner.hidden = true;
+
+    if (el("lobby-config-summary")) {
+
+      el("lobby-config-summary").textContent =
+        `${lvlInfo.label} · ${lvls.length} round${lvls.length === 1 ? "" : "s"} per match · Theme: ${themeObj.name}`;
+
+    }
 
     if (el("lobby-action-error")) el("lobby-action-error").hidden = true;
 
@@ -6008,6 +5983,44 @@ function renderBracket(tournament) {
   if (lobbyPanel) lobbyPanel.hidden = true;
 
   if (wrap) wrap.hidden = false;
+
+  if (byeBanner) {
+
+    let waitingOnNextRound = false;
+
+    if (identity.id && tournament.status !== "completed") {
+
+      const myIdLower = identity.id.toLowerCase();
+
+      (tournament.bracket || []).forEach((rnd) => {
+
+        rnd.forEach((m) => {
+
+          const isA = m.playerA && (m.playerA.id || "").toLowerCase() === myIdLower;
+
+          const isB = m.playerB && (m.playerB.id || "").toLowerCase() === myIdLower;
+
+          if ((isA || isB) && (m.status === "pending" || !m.playerA || !m.playerB)) {
+
+            waitingOnNextRound = true;
+
+          }
+
+        });
+
+      });
+
+    }
+
+    byeBanner.hidden = !waitingOnNextRound;
+
+    if (waitingOnNextRound) {
+
+      byeBanner.textContent = "You advanced to the next round! Waiting for your next opponent to finish their match — this screen refreshes automatically.";
+
+    }
+
+  }
 
   wrap.innerHTML = "";
 
@@ -6288,11 +6301,17 @@ async function refreshOpenTournaments() {
 
       : `${playerCount} players`;
 
+    const lvls = Array.isArray(t.levels) && t.levels.length ? t.levels : [1];
+
+    const lvlNum = lvls[0] || 1;
+
+    const lvlTag = `Level ${lvlNum} · ${lvls.length} round${lvls.length === 1 ? "" : "s"}`;
+
     row.innerHTML =
 
       `<div class="tor-main"><div class="tor-name">${escapeHtml(t.name)}</div>` +
 
-      `<div class="tor-meta">${countLabel} &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
+      `<div class="tor-meta">${lvlTag} &middot; ${countLabel} &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
 
       `<div style="display:flex;gap:8px;flex-shrink:0;">` +
 
@@ -6436,6 +6455,12 @@ async function attemptJoin(tournamentId) {
 
   tstate.matchLevels = data.levels;
 
+  tstate.matchTheme = data.theme || "cyberpunk";
+
+  tstate.waitingRoleASubIdx = -1;
+
+  tstate.waitingRoleASince = 0;
+
   tstate.startingSubround = false;
 
   tstate.generatingMyEntry = false;
@@ -6500,13 +6525,23 @@ function enterMatchScreen(match) {
 
   const opp = opponentOf(match);
 
-  const levelLabel = (tstate.matchLevels || [1]).map((n) => `Level ${n}`).join(", ");
+  const lvls = tstate.matchLevels || [1];
+
+  const allSameLevel = lvls.every((n) => n === lvls[0]);
+
+  const lvlInfo = LEVELS[lvls[0]] || LEVELS[1];
+
+  const levelLabel = allSameLevel
+
+    ? lvlInfo.label
+
+    : lvls.map((n) => `Level ${n}`).join(", ");
 
   el("match-round-name").textContent = tstate.tournamentName;
 
   el("match-players-label").textContent =
 
-    `You (${meIn(match).name}) vs ${opp ? opp.name : "?"} — best of ${(tstate.matchLevels || [1]).length} (${levelLabel}). Higher cumulative score advances.`;
+    `You (${meIn(match).name}) vs ${opp ? opp.name : "?"} — ${lvls.length} round${lvls.length === 1 ? "" : "s"} (${levelLabel}). Higher cumulative score advances.`;
 
   showScreen("tournament-match");
 
@@ -6545,6 +6580,8 @@ async function pollMatch() {
   if (!data.ok) return;
 
   tstate.matchLevels = data.levels;
+
+  if (data.theme) tstate.matchTheme = data.theme;
 
   renderMatchFromServer(data.match);
 
@@ -7060,11 +7097,36 @@ async function driveAutoStart(match) {
 
 
 
+  // Avoid duplicate image generation: Player A starts immediately, Player B waits 3s as fallback
+  if (tstate.myRole === "b") {
+    if (tstate.waitingRoleASubIdx !== nextIndex) {
+      tstate.waitingRoleASubIdx = nextIndex;
+      tstate.waitingRoleASince = Date.now();
+      return;
+    }
+    if (Date.now() - tstate.waitingRoleASince < 3000) {
+      return;
+    }
+  }
+
   tstate.startingSubround = true;
 
   try {
 
-    const hiddenPrompt = await getHiddenPrompt(nextLevel);
+    if (!state.apiKey) {
+      try {
+        const keyRes = await fetch("/api/key");
+        const keyData = await keyRes.json();
+        if (keyData.has_key && keyData.api_key) {
+          state.apiKey = keyData.api_key;
+        }
+      } catch (e) {}
+    }
+    if (!state.apiKey) {
+      throw new Error("OpenAI API key is not configured. Ask a Dari Admin to set it in Settings.");
+    }
+
+    const hiddenPrompt = await getHiddenPrompt(nextLevel, tstate.matchTheme || "cyberpunk");
 
     const originalImage = await generateImage(hiddenPrompt);
 
@@ -7090,9 +7152,10 @@ async function driveAutoStart(match) {
 
   } catch (e) {
 
-    // Quietly retry on the next poll tick - this isn't a direct user
-
-    // action, so there's no button to show an error next to.
+    if (el("match-error")) {
+      el("match-error").textContent = errorHint(e.message);
+      el("match-error").hidden = false;
+    }
 
   } finally {
 

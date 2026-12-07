@@ -35,6 +35,7 @@ class TournamentCreateRequest(BaseModel):
     organizerId: Optional[str] = None
     adminPlayerId: Optional[str] = None
     levels: Optional[List[int]] = [1, 2, 3]
+    theme: Optional[str] = "cyberpunk"
     players: Optional[Any] = []
     bracket: Optional[List[List[Dict[str, Any]]]] = []
 
@@ -167,9 +168,13 @@ def _enrich_tournament_summary(t: dict) -> dict:
     champ_name = champ.get("name") if isinstance(champ, dict) else t.get("championName")
     champ_id = champ.get("id") if isinstance(champ, dict) else t.get("championId")
 
+    levels_list = t.get("levels") or [1]
     enriched = dict(t)
     enriched["playerCount"] = len(t.get("players") or [])
     enriched["readyCount"] = ready_count
+    enriched["difficultyLevel"] = levels_list[0] if levels_list else 1
+    enriched["roundsPerMatch"] = len(levels_list)
+    enriched["theme"] = t.get("theme", "cyberpunk")
     if t.get("status") == "lobby":
         enriched["roundLabel"] = "Lobby — open to join"
     else:
@@ -334,6 +339,7 @@ def create_tournament(payload: TournamentCreateRequest, db: Session = Depends(ge
         "bracket": bracket,
         "players": payload.players or [],
         "levels": payload.levels or [1, 2, 3],
+        "theme": (payload.theme or "cyberpunk").strip(),
     }
 
     # Automatically resolve round 0 byes when created with a pre-built bracket
@@ -465,6 +471,7 @@ def join_tournament(tournament_id: str, payload: TournamentJoinRequest, db: Sess
                         "role": role,
                         "tournamentName": t_name,
                         "levels": tournament.get("levels", [1, 2, 3]),
+                        "theme": tournament.get("theme", "cyberpunk"),
                         "match": m,
                     }
                 elif m.get("status") in ("pending", "bye") or not pA or not pB:
@@ -582,6 +589,7 @@ def get_match(tournament_id: str, match_id: str, db: Session = Depends(get_db)):
     return {
         "ok": True,
         "levels": tournament.get("levels", [1, 2, 3]),
+        "theme": tournament.get("theme", "cyberpunk"),
         "match": m,
     }
 

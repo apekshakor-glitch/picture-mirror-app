@@ -307,7 +307,8 @@ def test_lobby_join_leave_and_host_start_flow():
             name="PSG Tech Open",
             adminPlayerId="P9",
             game="prompt-mirror",
-            levels=[1, 2],
+            levels=[2, 2, 2],
+            theme="space-odyssey",
         ),
         db=db,
     )
@@ -317,6 +318,9 @@ def test_lobby_join_leave_and_host_start_flow():
     assert t["status"] == "lobby"
     assert t["playerCount"] == 0
     assert t["roundLabel"] == "Lobby — open to join"
+    assert t["difficultyLevel"] == 2
+    assert t["roundsPerMatch"] == 3
+    assert t["theme"] == "space-odyssey"
 
     # 2. Cannot start with < 2 players
     j1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
@@ -353,6 +357,14 @@ def test_lobby_join_leave_and_host_start_flow():
     assert len(st["bracket"]) == 2
     assert len(st["bracket"][0]) == 2  # 1 real match + 1 bye
     assert len(st["bracket"][1]) == 1  # Final
+    assert st["levels"] == [2, 2, 2]
+    assert st["theme"] == "space-odyssey"
+
+    # Joined player gets matching levels and theme when joining match
+    j_p1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    if j_p1["state"] == "playing":
+        assert j_p1["levels"] == [2, 2, 2]
+        assert j_p1["theme"] == "space-odyssey"
 
     # Joined players can now join into active play/waiting; late unregistered user is rejected
     late = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db)
