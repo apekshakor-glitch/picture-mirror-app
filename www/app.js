@@ -370,7 +370,7 @@ const LEVELS = {
 
 
 
-// 10 Approved Themes for Picture Mirror (Day 3)
+// 10 Approved Themes for Picture Mirror (Curated for high visual clarity & prompt reproducibility)
 
 const THEMES = {
 
@@ -380,21 +380,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a glowing neon ramen cart with rain reflections", "a futuristic holographic street sign", "a cybernetic courier drone with blue thrusters", "a neon cat silhouette on a wet metal fire escape"],
+      1: [
+        "a sleek silver robot head with glowing cyan eyes centered on a dark purple background",
+        "a neon pink cat wearing sunglasses sitting on a metallic crate against a plain dark backdrop",
+        "a single glowing blue sci-fi hoverboard floating on a clean dark gray studio background",
+        "a round black drone with one bright orange camera lens on a solid navy background",
+      ],
 
-      2: ["a towering holographic billboard over a futuristic Tokyo-style highway", "a cybernetic courier on a glowing hoverbike in a neon alley", "a futuristic hacker workshop filled with floating code terminals"],
+      2: [
+        "a red futuristic motorcycle parked beside a glowing blue vending machine on a wet dark street",
+        "a yellow delivery robot holding a glowing green package in front of a neon-lit shop window",
+        "a mechanical fox sitting on a rooftop ledge looking at a giant glowing pink crescent moon",
+      ],
 
-      3: ["a multi-level cyberpunk megacity skyline with flying vehicles, neon rain, and massive holographic dragon billboards"]
+      3: [
+        "a small street food stall on the left with a red canopy, a robotic chef in the center, and two glowing blue stools on the right at night",
+        "a futuristic silver sports car parked on the left, a person in a bright yellow jacket holding a transparent umbrella in the center, and three neon pink palm trees on the right",
+      ],
 
     },
 
     styles: [
 
-      "in a hyper-detailed cyberpunk digital art style with neon color grading",
+      "as a clean 3D stylized render with sharp neon rim lighting",
 
-      "as a cinematic sci-fi concept art with volumetric fog and sharp neon highlights"
+      "as a crisp flat vector sci-fi illustration with bold outlines",
 
-    ]
+    ],
 
   },
 
@@ -404,21 +416,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a glowing blue mushroom on a mossy stone", "a magical floating wooden lantern", "a small enchanted acorn with golden runes", "a miniature fairy cottage inside a hollow tree stump"],
+      1: [
+        "a bright blue glowing mushroom with white spots on a small green mossy rock, plain dark background",
+        "a round golden glass lantern with a warm yellow candle inside, centered on a solid forest-green background",
+        "a cute baby green dragon sitting upright holding a red apple on a clean cream background",
+        "a miniature wooden treehouse on a single leafy oak branch against a clear blue sky",
+      ],
 
-      2: ["an ancient hollow oak tree with glowing blue mushrooms inside", "a crystal deer drinking from a bioluminescent forest pool", "a hidden fairy village carved into colossal mossy tree trunks"],
+      2: [
+        "a white stag with golden antlers standing beside a clear blue pond under two tall pine trees",
+        "a brown wooden cottage with a bright red door and a stone chimney surrounded by colorful wildflowers",
+        "a purple owl wearing a tiny wizard hat perched on an open leather spellbook on a mossy stump",
+      ],
 
-      3: ["an ancient druidic tree sanctuary with floating crystal spires, glowing spirit animals, and twilight bioluminescence"]
+      3: [
+        "a wooden arched bridge on the left over a clear blue stream, a stone tower with a pointed blue roof in the center, and two giant glowing orange mushrooms on the right at sunset",
+        "a red fox sitting in the foreground on the left, a glowing crystal sword stuck in a mossy rock in the center, and snow-capped mountains behind pine trees in the background",
+      ],
 
     },
 
     styles: [
 
-      "as an enchanting fantasy digital painting with ethereal lighting",
+      "as a clean Studio Ghibli-inspired watercolor illustration",
 
-      "in the style of a lush hand-painted magical anime background with soft dust motes"
+      "as a bright 3D Pixar-style cartoon render",
 
-    ]
+    ],
 
   },
 
@@ -428,21 +452,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a glowing deep-sea jellyfish", "a pearl inside an ornate golden oyster shell", "a colorful sea turtle swimming over coral", "a bioluminescent starfish on black volcanic sand"],
+      1: [
+        "a bright pink translucent jellyfish centered on a solid deep-blue underwater background",
+        "a large white pearl resting inside a golden open clam shell on a clean teal background",
+        "a bright green and yellow sea turtle swimming upward against a clean turquoise water background",
+        "an orange five-armed starfish resting on smooth white sand against a solid blue backdrop",
+      ],
 
-      2: ["a submerged Greco-Roman marble temple surrounded by vibrant corals", "a giant glowing jellyfish drifting past an underwater sea cliff", "an ancient treasure chest covered in barnacles and sea anemones"],
+      2: [
+        "a bright red submarine with three round yellow portholes cruising past purple coral",
+        "an open wooden treasure chest overflowing with gold coins resting next to a sunken anchor on white sand",
+        "a blue whale swimming under golden sunbeams above a bright orange coral reef",
+      ],
 
-      3: ["a vast bioluminescent deep sea trench with submerged megalithic ruins, glowing leviathans, and deep water pressure caustics"]
+      3: [
+        "a yellow scuba diver floating on the left, an ancient white marble pillar covered in pink coral in the center, and a school of five orange clownfish on the right in clear blue water",
+        "a classic sunken wooden sailboat resting on ocean sand in the center, flanked by green kelp on the left and a giant purple octopus sitting on rocks on the right",
+      ],
 
     },
 
     styles: [
 
-      "as a vivid underwater digital illustration with aquatic sun rays",
+      "as a clean underwater 3D Pixar-style animation render",
 
-      "in a moody cinematic deep-sea photographic style with glowing caustic lighting"
+      "as a crisp children's storybook watercolor illustration",
 
-    ]
+    ],
 
   },
 
@@ -452,21 +488,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a shiny astronaut helmet reflecting Earth", "a miniature solar exploration probe", "a floating gold asteroid nugget", "a stylized lunar module on dusty regolith"],
+      1: [
+        "a shiny white astronaut helmet with a gold visor centered on a solid black starry background",
+        "a bright red and white retro rocket ship pointing upward on a solid navy blue sky",
+        "a ringed golden planet like Saturn isolated on a clean deep-purple space background",
+        "a cute white six-wheeled space rover centered on plain orange Martian sand",
+      ],
 
-      2: ["an astronaut floating untethered with a giant purple nebula in the background", "a futuristic ring-shaped space station orbiting a Saturn-like planet", "a planetary rover exploring a crater with two moons in the sky"],
+      2: [
+        "an astronaut in a white suit sitting on a gray crescent moon holding a small yellow star",
+        "a sleek silver flying saucer hovering above a bright red rocky desert canyon under a starry sky",
+        "a white space shuttle launching upward from a desert launchpad with two large orange clouds of smoke",
+      ],
 
-      3: ["an interstellar armada orbiting a Dyson sphere with solar flares and swirling star clusters in ultra-detailed 8K sci-fi rendering"]
+      3: [
+        "an astronaut planting a bright blue flag on the left on gray lunar ground, a white lunar lander module in the center, and a giant blue-and-green Earth rising in the black sky on the right",
+        "a glass dome greenhouse on red Martian soil in the center with green plants inside, a yellow rover parked on the left, and two moons visible in a purple twilight sky",
+      ],
 
     },
 
     styles: [
 
-      "as an awe-inspiring photorealistic space rendering",
+      "as a clean 3D stylized render with crisp lighting",
 
-      "in a retro 1970s sci-fi book cover illustration style with vibrant cosmic hues"
+      "as a bold retro 1970s space poster illustration",
 
-    ]
+    ],
 
   },
 
@@ -476,21 +524,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a ceramic mug of latte with leaf latte art", "a single glazed cinnamon roll on a plate", "a steaming teapot with lemon slice", "a slice of warm pumpkin pie on a rustic saucer"],
+      1: [
+        "a white ceramic mug of hot coffee with a heart in the foam on a plain wooden tabletop",
+        "a single golden flaky croissant on a small blue ceramic plate on a clean cream tablecloth",
+        "a bright yellow ceramic teapot with steam rising from the spout on a solid warm-beige background",
+        "a slice of orange pumpkin pie topped with white whipped cream on a plain white saucer",
+      ],
 
-      2: ["a rainy window seat at a bakery looking out at golden maple leaves", "a sleeping calico cat curled up on a velvet armchair by a fireplace", "a wooden cafe table with fresh croissants, coffee, and a vase of wildflowers"],
+      2: [
+        "an orange tabby cat sleeping curled up on a green velvet armchair beside a wooden bookshelf",
+        "a steaming ceramic coffee cup next to two chocolate croissants and a small jar of yellow sunflowers on a wooden table",
+        "a wooden bakery counter displaying three colorful cupcakes under a glass dome next to a brass espresso machine",
+      ],
 
-      3: ["an entire bustling rustic coffee roastery and bookshop with rain cascading outside, warm string lights, and antique bookshelves"]
+      3: [
+        "a round wooden cafe table in the foreground with a red teapot and two white teacups, a rainy arched window in the center looking out at orange autumn trees, and warm hanging bulbs at the top",
+        "a cozy corner bookstore cafe with tall brown bookshelves on the left, a green leather sofa with a sleeping white cat in the center, and a bright fireplace with orange flames on the right",
+      ],
 
     },
 
     styles: [
 
-      "as a warm cozy watercolor painting with soft amber lighting",
+      "as a warm clean watercolor painting",
 
-      "in a charming storybook illustration style with delicate textures and warm tones"
+      "as a crisp studio photograph with soft natural daylight",
 
-    ]
+    ],
 
   },
 
@@ -500,21 +560,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a brass pocket watch with exposed gears", "a miniature steam pressure gauge", "a mechanical copper dragonfly", "a leather goggles pair resting on a brass valve"],
+      1: [
+        "an open round gold pocket watch showing clean brass gears on a plain dark brown background",
+        "a single copper mechanical owl figurine with big amber eyes centered on a clean wooden surface",
+        "a pair of brown leather aviator goggles with round brass frames on a solid cream background",
+        "a shiny brass hot-air balloon model with a striped red-and-cream balloon on a plain light gray background",
+      ],
 
-      2: ["a mechanical brass owl with glowing amber crystal eyes on a workbench", "an intricate clockwork pocket watch with exposed moving gears and ruby gems", "an eccentric inventor's desk covered in blueprints and brass measuring tools"],
+      2: [
+        "a vintage brass microscope sitting beside an open parchment blueprint and a glowing glass lightbulb on a wooden desk",
+        "a small copper wind-up robot holding a large silver wrench on a wooden workbench",
+        "a red vintage locomotive train puffing white steam across a tall stone arched bridge",
+      ],
 
-      3: ["a massive Victorian inventor's laboratory with towering brass furnaces, copper steam pipes, clockwork automata, and gear mechanisms"]
+      3: [
+        "a wooden workbench in the foreground with a brass telescope on the left, a stack of three thick leather books in the center, and a glowing glass lantern on the right in front of a round arched window",
+        "a grand bronze airship hovering in the center sky, two white fluffy clouds on the left, and a tall clocktower with a glowing gold clock face on the right at sunset",
+      ],
 
     },
 
     styles: [
 
-      "in an intricate Victorian steampunk illustration style with warm metallic tones",
+      "as a clean 3D stylized render with warm studio lighting",
 
-      "as a detailed digital concept art with brass, copper, and amber highlights"
+      "as a crisp hand-inked and colored storybook illustration",
 
-    ]
+    ],
 
   },
 
@@ -524,21 +596,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a melting pocket watch draped over a rock", "a floating green apple wearing a bowler hat", "an ornate key floating in a crystal sphere", "a chess knight carved from ocean water"],
+      1: [
+        "a shiny green apple floating above an open brown book against a clear blue sky with white clouds",
+        "a golden pocket watch melting gently over the edge of a white cube on a plain pastel-blue background",
+        "a bright yellow door standing alone in the middle of smooth pink desert sand",
+        "a giant white coffee cup floating in a calm blue ocean like a boat",
+      ],
 
-      2: ["a floating island with a single lighthouse casting light into a starry void", "a melting pocket watch draped over a floating crystal chessboard", "a grand staircase winding up into clouds of colorful butterflies"],
+      2: [
+        "a red hot-air balloon shaped like a giant lightbulb floating above green rolling hills",
+        "a white chess knight standing on a giant black-and-white checkered floor leading toward an orange horizon",
+        "a wooden ladder leaning upright against a glowing full yellow moon in a deep-blue night sky",
+      ],
 
-      3: ["an expansive metaphysical desert where giant antique mirror frames open into ocean waves beneath two eclipsing suns"]
+      3: [
+        "a turquoise classic bicycle parked on the left on pink sand, a tall freestanding wooden archway opening into a starry night sky in the center, and three floating white clouds on the right under bright daylight",
+        "a giant silver wristwatch lying across grassy hills in the center, a tiny red sailboat gliding on a mirror-like puddle on the left, and a bright orange sun setting on the right",
+      ],
 
     },
 
     styles: [
 
-      "in the visionary surrealist oil painting style reminiscent of Salvador Dali",
+      "as a clean surrealist painting with crisp edges and bright clear colors",
 
-      "as a dreamlike metaphysical painting with sharp shadows, impossible geometry, and vivid skies"
+      "as a crisp 3D minimalist digital art render",
 
-    ]
+    ],
 
   },
 
@@ -548,21 +632,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a cracked marble bust of a Greek philosopher", "a golden chalice with engraved mythological battles", "a bronze Spartan helmet with red crest", "an ancient carved stone scarab"],
+      1: [
+        "a bronze Spartan helmet with a tall bright red horsehair crest centered on a plain beige background",
+        "an ornate golden trophy chalice with two curved handles centered on a solid dark marble backdrop",
+        "a shiny white marble owl statue perched on a small stone pedestal against a clear blue sky",
+        "a glowing golden lightning bolt emblem resting on a clean white marble slab",
+      ],
 
-      2: ["a marble statue of a winged goddess overlooking a mountain valley at sunrise", "an ancient Parthenon-inspired temple with golden sunbeams pouring through pillars", "a hidden ceremonial altar flanked by twin stone lions in an overgrown olive grove"],
+      2: [
+        "a white marble Greek temple with six tall columns on a grassy hill beneath bright morning sunlight",
+        "a winged white horse Pegasus standing on a rocky cliff overlooking a bright turquoise sea",
+        "an ancient stone fountain shaped like a lion's head pouring clear blue water into a circular marble basin",
+      ],
 
-      3: ["the summit of Mount Olympus with Olympian marble palaces, golden statues, celestial cloudscapes, and divine light"]
+      3: [
+        "two tall white marble pillars on the left, a golden statue of Athena holding a spear in the center, and three green olive trees on the right under a warm golden sunrise sky",
+        "a stone staircase leading up the center to a white temple entrance, flanked by two glowing orange braziers on the left and right against purple twilight mountains",
+      ],
 
     },
 
     styles: [
 
-      "as a dramatic classical oil painting with warm golden-hour chiaroscuro",
+      "as a crisp classical oil painting with clear shapes and warm sunlight",
 
-      "in an epic historical landscape painting style with heroic atmosphere"
+      "as a clean 3D architectural storybook illustration",
 
-    ]
+    ],
 
   },
 
@@ -572,21 +668,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a steaming bowl of ramen with chopsticks", "a paper lantern glowing red with Japanese calligraphy", "a colorful dango skewer on a ceramic plate", "a vintage Japanese vending machine glowing at night"],
+      1: [
+        "a steaming white ceramic bowl of ramen with two wooden chopsticks, a boiled egg, and green scallions on a plain cream background",
+        "a single bright red paper lantern hanging against a clean dark navy night sky",
+        "a pastel blue Japanese vending machine glowing softly against a plain gray sidewalk background",
+        "a white and gold lucky cat figurine waving one paw centered on a solid red background",
+      ],
 
-      2: ["a cozy street food stall with red paper lanterns and steaming dumplings", "a cobblestone alleyway in Kyoto illuminated by paper lanterns during rain", "a retro confectionery shop with glass jars filled with colorful candy"],
+      2: [
+        "a cozy wooden ramen stand with two red hanging lanterns and a blue curtain under a twilight sky",
+        "a sleek blue commuter train crossing an elevated bridge over a calm river at golden sunset",
+        "a yellow scooter parked beside a green mailbox in front of a small flower shop with colorful potted plants",
+      ],
 
-      3: ["a bustling Tokyo night market at twilight with train overpasses, cherry blossom petals drifting, and hand-painted shop signs"]
+      3: [
+        "a cozy Japanese bakery shopfront on the left with warm yellow windows, a tall stone torii gate in the center background, and a pink cherry blossom tree dropping petals on the right on a sunny morning",
+        "a narrow cobblestone alley after rain with red paper lanterns hanging on the left, a black cat sitting on a wooden bench in the center, and a bright teal vending machine on the right",
+      ],
 
     },
 
     styles: [
 
-      "in the style of a masterfully hand-painted anime background",
+      "as a clean Studio Ghibli-style hand-painted anime illustration",
 
-      "as a vibrant Studio Ghibli-inspired watercolor and gouache illustration with warm glow"
+      "as a crisp cel-shaded modern anime artwork with vibrant clear colors",
 
-    ]
+    ],
 
   },
 
@@ -596,23 +704,35 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a retro cassette tape with glowing neon tape reels", "a pair of 80s shutter shades reflecting a neon grid", "a miniature arcade joystick controller", "a futuristic sports visor with wireframe HUD"],
+      1: [
+        "a neon pink and blue retro cassette tape centered on a solid dark purple background",
+        "a glowing turquoise classic arcade cabinet with a bright yellow joystick on a plain black background",
+        "a sleek red retro boombox stereo centered on a solid magenta-and-purple gradient background",
+        "a pair of black 80s sunglasses reflecting a bright orange striped sun on a plain dark background",
+      ],
 
-      2: ["a sleek 1980s sports car parked on a reflective grid facing a giant sunset", "a neon wireframe palm tree avenue with a neon grid highway", "an arcade cabinet glowing with vibrant vector graphics in a dark retro arcade"],
+      2: [
+        "a glossy white 1980s sports car parked on a glowing purple grid road facing a giant striped orange sun",
+        "three black silhouette palm trees standing on a neon pink horizon in front of a huge yellow sunset circle",
+        "a chrome silver robot wearing neon cyan headphones standing behind a glowing DJ turntable",
+      ],
 
-      3: ["a futuristic outrun cybercity with towering wireframe pyramids, a gigantic chrome sun, and speeding supercars on a neon grid"]
+      3: [
+        "a glowing magenta grid highway running down the center toward a huge striped orange sun, framed by two purple mountains on the left and right and two dark silhouette palm trees in the foreground",
+        "a red 1980s convertible parked on the left, a tall glowing cyan pyramid on the center horizon, and a bright pink crescent moon in a starry purple sky on the right",
+      ],
 
     },
 
     styles: [
 
-      "in an iconic 1980s synthwave digital art style with vibrant magenta and cyan neon gradients",
+      "as a clean 1980s retro synthwave poster with bold neon shapes and crisp lines",
 
-      "as a retro outrun aesthetic poster with chrome reflections, scanlines, and CRT glow"
+      "as a crisp flat vector synthwave illustration with magenta, cyan, and orange colors",
 
-    ]
+    ],
 
-  }
+  },
 
 };
 
@@ -2268,57 +2388,31 @@ function buildHiddenPrompt(levelArg, themeOverride) {
 
 const HIDDEN_PROMPT_SYSTEM =
 
-  "You write short, vivid prompts for an AI image generator, for a guessing " +
+  "You write clean, crystal-clear prompts for an AI image generator in a 'Picture Mirror' game " +
 
-  "game where a player studies the resulting picture and tries to write a " +
+  "where human players study the generated image and write their own prompt to recreate it.\n\n" +
 
-  "prompt that recreates it. Respond with ONLY the image prompt itself as a " +
+  "CRITICAL RULES FOR REPRODUCIBILITY:\n" +
 
-  "single sentence or two clauses - no quotes, no preamble, no explanation, " +
+  "1. Every visual element MUST be concrete, countable, and unmistakable to a human viewer (specify exact objects, colors, counts, poses, and simple left/center/right placement).\n" +
 
-  "no markdown, no labels like \"Prompt:\".";
+  "2. Use a clean, uncluttered background and clear lighting so nothing gets lost in visual noise.\n" +
+
+  "3. Always end with ONE clearly recognizable art style (e.g., 'clean 3D Pixar-style render', 'crisp flat vector illustration', 'bright studio photograph', 'clean watercolor painting', 'bold retro poster illustration').\n" +
+
+  "4. NEVER include tiny unreadable text/signs, crowds, cluttered megacities, abstract swirls, fog/rain clutter, or vague buzzwords like 'hyper-detailed', '8K', 'volumetric', 'caustics', or 'ethereal'.\n\n" +
+
+  "Respond with ONLY the image prompt itself (1 to 2 clear sentences) — no quotes, no preamble, no labels.";
 
 
 
 const HIDDEN_PROMPT_LEVEL_GUIDANCE = {
 
-  1: "Easy difficulty: describe exactly ONE simple, common object (e.g. a " +
+  1: "Easy difficulty: describe ONE unmistakable central object, animal, or character with a specific color and simple shape, centered on a plain solid or minimal uncluttered background (no extra background props). Use a clean, simple style like a flat vector illustration, clean 3D toy render, or bright studio photograph on a plain backdrop.",
 
-    "piece of fruit, a household item, an animal, a simple shape) rendered " +
+  2: "Medium difficulty: describe ONE main subject with 1 or 2 clear props or companions in a simple, uncluttered setting (clear foreground and clean background, exact colors and placement). End with a distinct, easily nameable art style (e.g., watercolor painting, clean anime illustration, 3D cartoon render, vintage photo, or retro poster).",
 
-    "in a plain, minimal style (a flat icon, a basic cartoon with bold " +
-
-    "outlines, a minimalist line drawing, simple clipart, or a plain " +
-
-    "brightly-lit product photo on a white background). Keep it to one " +
-
-    "short clause for the subject plus one short clause for the style.",
-
-  2: "Medium difficulty: describe ONE clear scene with a bit of detail (a " +
-
-    "specific subject plus its setting, action, or mood) in a distinct art " +
-
-    "style (e.g. watercolor painting, vintage photograph, flat " +
-
-    "illustration, pencil sketch, pop art, pastel illustration, cinematic " +
-
-    "photo, storybook illustration, retro poster, impressionist painting). " +
-
-    "One or two clauses for the subject, plus a style clause.",
-
-  3: "Hard difficulty: describe a complex, multi-element scene with several " +
-
-    "distinct details (multiple subjects or elements, a specific setting, " +
-
-    "lighting, weather, or atmosphere) in an elaborate art style (e.g. " +
-
-    "detailed oil painting with dramatic lighting, hyper-detailed cyberpunk " +
-
-    "digital art, richly textured stop-motion still, hand-painted anime " +
-
-    "background, film-noir photograph, ornate art nouveau illustration). " +
-
-    "Make it rich, specific, and ambitious.",
+  3: "Hard difficulty: describe 3 to 4 distinct, well-separated visual elements with explicit colors, left/center/right or foreground/background positions, clear time of day/lighting, and ONE unmistakable art style (e.g., classical oil painting, Studio Ghibli watercolor, claymation stop-motion, or crisp comic art). Keep the composition clean and 100% describable — challenging because players must spot every detail, never messy or abstract.",
 
 };
 
@@ -2348,7 +2442,7 @@ async function generateHiddenPromptAI(level, themeOverride) {
 
       max_tokens: 150,
 
-      temperature: 1.1,
+      temperature: 0.85,
 
       messages: [
 
@@ -2358,9 +2452,9 @@ async function generateHiddenPromptAI(level, themeOverride) {
 
           role: "user",
 
-          content: guidance + " Adhere strictly to the theme: '" + themeObj.name +
+          content: guidance + " Fit the theme '" + themeObj.name +
 
-            "'. Write one new image prompt now. Be creative and varied.",
+            "' cleanly. Make sure a participant looking at the generated picture can easily spot and describe every object, color, position, and style in their prompt.",
 
         },
 
@@ -4294,7 +4388,7 @@ async function generateImage(prompt) {
             model: modelName,
             prompt: cleanPrompt,
             size: IMAGE_SIZE,
-            quality: "low",
+            quality: state.speed === "quality" ? "medium" : "low",
             output_format: "jpeg",
             n: 1,
           }),
