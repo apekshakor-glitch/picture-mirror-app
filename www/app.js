@@ -2059,9 +2059,9 @@ const tstate = {
 
   bracket: [],        // bracket[roundIndex] = [match, match, ...]; bracket[0] is round 1 -
 
-                       // used ONLY while locally computing a fresh fixture, before it's
+  // used ONLY while locally computing a fresh fixture, before it's
 
-                       // posted to the server (see generateBracket()).
+  // posted to the server (see generateBracket()).
 
   levels: [1, 2, 3],   // which difficulty levels each match plays, in order
 
@@ -2095,9 +2095,9 @@ const tstate = {
 
   idealPromptSubIndex: null, // which sub-round's "AI's ideal prompt" UI is currently shown,
 
-                              // so the on-demand reveal survives repeated poll-driven re-renders
+  // so the on-demand reveal survives repeated poll-driven re-renders
 
-                              // of the same sub-round result (see renderSubroundResult).
+  // of the same sub-round result (see renderSubroundResult).
 
 };
 
@@ -3074,7 +3074,7 @@ function recordMatchResult(player, game, won, stageLabel, stageRank, score) {
 
     }),
 
-  }).catch(() => {});
+  }).catch(() => { });
 
 }
 
@@ -3100,7 +3100,7 @@ function recordTournamentLevelResult(player, game, level, score) {
 
     body: JSON.stringify({ playerId: player.profileId, game, type: "tournament-level", level, score }),
 
-  }).catch(() => {});
+  }).catch(() => { });
 
 }
 
@@ -3118,7 +3118,7 @@ function recordTournamentWon(player, game) {
 
     body: JSON.stringify({ playerId: player.profileId, game, type: "tournament-won" }),
 
-  }).catch(() => {});
+  }).catch(() => { });
 
 }
 
@@ -3384,37 +3384,37 @@ function buildProfileGameBlock(label, g, gameRankings, playerId) {
 
     `<div class="profile-game-block">` +
 
-      `<div class="profile-game-label">${escapeHtml(label)}</div>` +
+    `<div class="profile-game-label">${escapeHtml(label)}</div>` +
 
-      `<div class="profile-stat-row"><span>Solo rounds played</span><span>${solo.played}</span></div>` +
+    `<div class="profile-stat-row"><span>Solo rounds played</span><span>${solo.played}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Solo best / avg score</span><span>${solo.bestScore} / ${soloAvg}${rankBadge(soloRank)}</span></div>` +
+    `<div class="profile-stat-row"><span>Solo best / avg score</span><span>${solo.bestScore} / ${soloAvg}${rankBadge(soloRank)}</span></div>` +
 
-      (hasAnyLevelData(solo.byLevel)
+    (hasAnyLevelData(solo.byLevel)
 
-        ? `<div class="profile-stat-subheading">Solo &mdash; by level</div>` +
+      ? `<div class="profile-stat-subheading">Solo &mdash; by level</div>` +
 
-          buildLevelRows(solo.byLevel, gameRankings && gameRankings.soloByLevel, playerId)
+      buildLevelRows(solo.byLevel, gameRankings && gameRankings.soloByLevel, playerId)
 
-        : "") +
+      : "") +
 
-      `<div class="profile-stat-row"><span>Tournaments played</span><span>${t.tournamentsPlayed}</span></div>` +
+    `<div class="profile-stat-row"><span>Tournaments played</span><span>${t.tournamentsPlayed}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Tournaments won</span><span>${t.tournamentsWon}</span></div>` +
+    `<div class="profile-stat-row"><span>Tournaments won</span><span>${t.tournamentsWon}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Match record</span><span>${t.matchesWon}-${losses}</span></div>` +
+    `<div class="profile-stat-row"><span>Match record</span><span>${t.matchesWon}-${losses}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Tournament avg match score</span><span>${tournamentAvg}${rankBadge(tournamentRank)}</span></div>` +
+    `<div class="profile-stat-row"><span>Tournament avg match score</span><span>${tournamentAvg}${rankBadge(tournamentRank)}</span></div>` +
 
-      (hasAnyLevelData(t.byLevel)
+    (hasAnyLevelData(t.byLevel)
 
-        ? `<div class="profile-stat-subheading">Tournament &mdash; by level</div>` +
+      ? `<div class="profile-stat-subheading">Tournament &mdash; by level</div>` +
 
-          buildLevelRows(t.byLevel, gameRankings && gameRankings.tournamentByLevel, playerId)
+      buildLevelRows(t.byLevel, gameRankings && gameRankings.tournamentByLevel, playerId)
 
-        : "") +
+      : "") +
 
-      `<div class="profile-stat-row"><span>Best tournament finish</span><span>${escapeHtml(t.bestRoundLabel || "—")}</span></div>` +
+    `<div class="profile-stat-row"><span>Best tournament finish</span><span>${escapeHtml(t.bestRoundLabel || "—")}</span></div>` +
 
     `</div>`
 
@@ -3498,25 +3498,25 @@ function buildProfileCard(p, rankings) {
 
     `<div class="profile-card-top">` +
 
-      `<div>` +
+    `<div>` +
 
-        `<div class="profile-card-name">${escapeHtml(p.name)} ` +
+    `<div class="profile-card-name">${escapeHtml(p.name)} ` +
 
-          `<span class="identity-badge-role${isAdmin ? " role-admin" : ""}">${isAdmin ? "Dari Admin" : "Dari Participant"}</span>` +
+    `<span class="identity-badge-role${isAdmin ? " role-admin" : ""}">${isAdmin ? "Dari Admin" : "Dari Participant"}</span>` +
 
-        `</div>` +
+    `</div>` +
 
-        `<div class="profile-card-id">ID: ${escapeHtml(p.id)}</div>` +
+    `<div class="profile-card-id">ID: ${escapeHtml(p.id)}</div>` +
 
-      `</div>` +
+    `</div>` +
 
-      `<div class="profile-card-actions">` +
+    `<div class="profile-card-actions">` +
 
-        roleToggleHtml +
+    roleToggleHtml +
 
-        `<button type="button" class="link-btn profile-delete-btn" title="Delete this profile">Delete</button>` +
+    `<button type="button" class="link-btn profile-delete-btn" title="Delete this profile">Delete</button>` +
 
-      `</div>` +
+    `</div>` +
 
     `</div>` +
 
@@ -3838,14 +3838,6 @@ async function init() {
 
 
 
-  if (el("btn-goto-pm-tournaments")) {
-
-    el("btn-goto-pm-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
-
-  }
-
-
-
   if (el("btn-hub-tournaments")) {
 
     el("btn-hub-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
@@ -3904,7 +3896,7 @@ async function init() {
 
     if (el("summary-theme-val")) el("summary-theme-val").textContent = themeObj.name;
 
-    
+
 
     const diffLabels = { 1: "Level 1 (Easy)", 2: "Level 2 (Medium)", 3: "Level 3 (Hard)" };
 
@@ -5356,67 +5348,67 @@ async function scoreImagesOnce(origImg, genImg) {
     const genDataUrl = await ensureBase64DataUrl(genImg);
 
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
 
-    method: "POST",
+      method: "POST",
 
-    headers: {
+      headers: {
 
-      "Content-Type": "application/json",
+        "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
+        "Authorization": "Bearer " + state.apiKey,
 
-    },
+      },
 
-    body: JSON.stringify({
+      body: JSON.stringify({
 
-      model: SCORE_MODEL,
+        model: SCORE_MODEL,
 
-      max_tokens: 300,
+        max_tokens: 300,
 
-      messages: [
+        messages: [
 
-        { role: "system", content: SCORE_SYSTEM_PROMPT },
+          { role: "system", content: SCORE_SYSTEM_PROMPT },
 
-        {
+          {
 
-          role: "user",
+            role: "user",
 
-          content: [
+            content: [
 
-            { type: "text", text: "Image 1 is the ORIGINAL. Image 2 is the RECREATION, generated from the player's guessed prompt. Compare them." },
+              { type: "text", text: "Image 1 is the ORIGINAL. Image 2 is the RECREATION, generated from the player's guessed prompt. Compare them." },
 
-            { type: "image_url", image_url: { url: origDataUrl } },
+              { type: "image_url", image_url: { url: origDataUrl } },
 
-            { type: "image_url", image_url: { url: genDataUrl } },
+              { type: "image_url", image_url: { url: genDataUrl } },
 
-          ],
+            ],
 
-        },
+          },
 
-      ],
+        ],
 
-    }),
+      }),
 
-  });
+    });
 
-  if (!res.ok) {
+    if (!res.ok) {
 
-    const errBody = await res.json().catch(() => ({}));
+      const errBody = await res.json().catch(() => ({}));
 
-    throw new Error((errBody.error && errBody.error.message) || `OpenAI scoring request failed (${res.status})`);
+      throw new Error((errBody.error && errBody.error.message) || `OpenAI scoring request failed (${res.status})`);
 
-  }
+    }
 
-  const data = await res.json();
+    const data = await res.json();
 
-  const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+    const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
 
-  const match = content.match(/^\s*(\d{1,3})/);
+    const match = content.match(/^\s*(\d{1,3})/);
 
-  const score = match ? Math.max(0, Math.min(100, parseInt(match[1], 10))) : 0;
+    const score = match ? Math.max(0, Math.min(100, parseInt(match[1], 10))) : 0;
 
-  const feedback = content.replace(/^\s*\d{1,3}\s*\n+/, "").trim() || content.trim();
+    const feedback = content.replace(/^\s*\d{1,3}\s*\n+/, "").trim() || content.trim();
 
     return { score, feedback };
   } catch (err) {
@@ -6045,11 +6037,11 @@ function renderBracket(tournament) {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "active" ? "In progress"
+          : m.status === "active" ? "In progress"
 
-        : m.status === "ready" ? "Ready to play"
+            : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+              : "Waiting";
 
       card.innerHTML =
 
@@ -6304,9 +6296,9 @@ async function refreshOpenTournaments() {
 
       `<div style="display:flex;gap:8px;flex-shrink:0;">` +
 
-        `<button type="button" class="btn-secondary tor-bracket-btn" data-tid="${t.id}">${isLobby ? "Lobby" : "Bracket"}</button>` +
+      `<button type="button" class="btn-secondary tor-bracket-btn" data-tid="${t.id}">${isLobby ? "Lobby" : "Bracket"}</button>` +
 
-        `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>` +
+      `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>` +
 
       `</div>`;
 
@@ -8782,9 +8774,9 @@ function renderEmojiBracket() {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "ready" ? "Ready to play"
+          : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+            : "Waiting";
 
       card.innerHTML =
 
@@ -11152,9 +11144,9 @@ function renderCodeBracket() {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "ready" ? "Ready to play"
+          : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+            : "Waiting";
 
       card.innerHTML =
 
@@ -12846,7 +12838,7 @@ function renderRepairResults(containerEl, attempt) {
 
     ? `<div class="repair-score-line">Solved on attempt ${attempt.attemptNumber} &mdash; ` +
 
-      `<span class="repair-repaired-tag">${attempt.tierScore} points!</span></div>`
+    `<span class="repair-repaired-tag">${attempt.tierScore} points!</span></div>`
 
     : `<div class="repair-score-line">Not solved yet.${attempt.attemptNumber < 3 ? " Edit the prompt and try again." : " Out of attempts &mdash; this ticket scores 0."}</div>`;
 
@@ -13644,9 +13636,9 @@ function renderRepairBracket() {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "ready" ? "Ready to play"
+          : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+            : "Waiting";
 
       card.innerHTML =
 
