@@ -862,6 +862,8 @@ function applyAdminGating() {
 
   if (el("btn-new-tournament-from-bracket")) el("btn-new-tournament-from-bracket").hidden = !isAdmin;
 
+  if (el("btn-delete-tournament-from-bracket")) el("btn-delete-tournament-from-bracket").hidden = !isAdmin;
+
   el("tournament-hub-admin-hint").hidden = isAdmin;
 
   el("tournament-admin-hint").hidden = true; // shown/hidden dynamically by setMode()
@@ -4050,6 +4052,14 @@ async function init() {
 
   });
 
+  if (el("btn-delete-tournament-from-bracket")) {
+    el("btn-delete-tournament-from-bracket").addEventListener("click", () => {
+      if (tstate.tournamentId) {
+        deleteTournamentById(tstate.tournamentId, tstate.tournamentName || tstate.tournamentId, true);
+      }
+    });
+  }
+
   el("btn-submit-match-prompt").addEventListener("click", submitMyPrompt);
 
   el("btn-finish-match").addEventListener("click", () => {
@@ -6307,6 +6317,8 @@ async function refreshOpenTournaments() {
 
     const lvlTag = `Level ${lvlNum} · ${lvls.length} round${lvls.length === 1 ? "" : "s"}`;
 
+    const isAdmin = identity.role === "admin";
+
     row.innerHTML =
 
       `<div class="tor-main"><div class="tor-name">${escapeHtml(t.name)}</div>` +
@@ -6319,15 +6331,89 @@ async function refreshOpenTournaments() {
 
       `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>` +
 
+      (isAdmin ? `<button type="button" class="btn-secondary tor-delete-btn" data-tid="${t.id}" style="color:#ff7b72;border-color:rgba(255,123,114,0.35);">Delete</button>` : "") +
+
       `</div>`;
 
     row.querySelector(".tor-bracket-btn").addEventListener("click", () => viewTournamentBracket(t.id));
 
     row.querySelector(".tor-join-btn").addEventListener("click", () => attemptJoin(t.id));
 
+    const delBtn = row.querySelector(".tor-delete-btn");
+
+    if (delBtn) delBtn.addEventListener("click", () => deleteTournamentById(t.id, t.name, false));
+
     list.appendChild(row);
 
   });
+
+}
+
+
+
+async function deleteTournamentById(tournamentId, tournamentName, fromBracketScreen) {
+
+  if (identity.role !== "admin" || !identity.id) {
+
+    alert("Permission denied: Only Dari Admins can delete tournaments.");
+
+    return;
+
+  }
+
+  const label = tournamentName ? `"${tournamentName}" (${tournamentId})` : tournamentId;
+
+  if (!confirm(`Delete tournament ${label}? This cannot be undone.`)) {
+
+    return;
+
+  }
+
+  try {
+
+    const res = await fetch(`/api/tournaments/${tournamentId}/delete`, {
+
+      method: "POST",
+
+      headers: { "Content-Type": "application/json" },
+
+      body: JSON.stringify({ adminPlayerId: identity.id }),
+
+    });
+
+    const data = await res.json();
+
+    if (!data.ok) {
+
+      alert(data.error || data.detail || "Could not delete tournament.");
+
+      return;
+
+    }
+
+    if (fromBracketScreen) {
+
+      stopPolling();
+
+      tstate.tournamentId = null;
+
+      tstate.tournamentName = null;
+
+      tstate.watchingLobby = false;
+
+      openPictureMirrorTournamentHub();
+
+    } else {
+
+      refreshOpenTournaments();
+
+    }
+
+  } catch (e) {
+
+    alert("Couldn't reach the server to delete the tournament.");
+
+  }
 
 }
 

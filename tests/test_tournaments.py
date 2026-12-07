@@ -10,6 +10,7 @@ from app.api.routes.tournaments import (
     join_tournament,
     leave_tournament_lobby,
     start_tournament_lobby,
+    delete_tournament,
     get_match,
     start_subround,
     submit_subround_prompt,
@@ -18,6 +19,7 @@ from app.api.routes.tournaments import (
     TournamentJoinRequest,
     TournamentLeaveRequest,
     TournamentStartRequest,
+    TournamentDeleteRequest,
     SubroundStartRequest,
     SubroundPromptRequest,
     SubroundResultRequest,
@@ -370,6 +372,41 @@ def test_lobby_join_leave_and_host_start_flow():
     late = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db)
     assert late["ok"] is False
     assert "already started" in late["error"]
+
+
+def test_delete_tournament_admin_only():
+    """Verify only admins can delete tournaments and deleted tournaments disappear from list."""
+    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    participant = Player(id="P1", name="Alice", email="a@test.com", role="participant")
+    db = MockTournamentDB([admin, participant])
+
+    created = create_tournament(
+        TournamentCreateRequest(name="Temp Cup", adminPlayerId="P9", game="prompt-mirror", levels=[1]),
+        db=db,
+    )
+    tid = created["tournament"]["id"]
+    assert len(list_tournaments(game="prompt-mirror", db=db)["tournaments"]) == 1
+
+    # Missing admin ID -> 403
+    with pytest.raises(HTTPException) as exc1:
+        delete_tournament(tid, TournamentDeleteRequest(), db=db)
+    assert exc1.value.status_code == 403
+
+    # Participant -> 403
+    with pytest.raises(HTTPException) as exc2:
+        delete_tournament(tid, TournamentDeleteRequest(adminPlayerId="P1"), db=db)
+    assert exc2.value.status_code == 403
+
+    # Admin deleting non-existent ID -> 404
+    with pytest.raises(HTTPException) as exc3:
+        delete_tournament("T0000", TournamentDeleteRequest(adminPlayerId="P9"), db=db)
+    assert exc3.value.status_code == 404
+
+    # Admin deletes valid tournament -> removed
+    deleted = delete_tournament(tid, TournamentDeleteRequest(adminPlayerId="P9"), db=db)
+    assert deleted["ok"] is True
+    assert deleted["deletedId"] == tid
+    assert len(list_tournaments(game="prompt-mirror", db=db)["tournaments"]) == 0
 
 
 

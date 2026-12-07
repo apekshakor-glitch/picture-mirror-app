@@ -54,6 +54,11 @@ class TournamentStartRequest(BaseModel):
     organizerId: Optional[str] = None
 
 
+class TournamentDeleteRequest(BaseModel):
+    adminPlayerId: Optional[str] = None
+    organizerId: Optional[str] = None
+
+
 class SubroundStartRequest(BaseModel):
     playerId: str
     index: int
@@ -571,6 +576,38 @@ def start_tournament_lobby(
     _save_tournaments_dict(db, t_dict)
     logger.info("Started tournament %s with %d players and %d rounds", tid, len(players), len(bracket))
     return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
+
+
+@router.post("/{tournament_id}/delete")
+def delete_tournament(
+    tournament_id: str,
+    payload: TournamentDeleteRequest,
+    db: Session = Depends(get_db),
+):
+    """Deletes a tournament. Strictly restricted to admin users."""
+    admin_id = (payload.adminPlayerId or payload.organizerId or "").strip()
+    if not admin_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only admin users can delete tournaments.",
+        )
+
+    admin = db.get(Player, admin_id)
+    if not admin or admin.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only admin users can delete tournaments.",
+        )
+
+    t_dict = _get_tournaments_dict(db)
+    tid = tournament_id.strip().upper()
+    if tid not in t_dict:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found.")
+
+    del t_dict[tid]
+    _save_tournaments_dict(db, t_dict)
+    logger.info("Admin %s deleted tournament %s", admin_id, tid)
+    return {"ok": True, "deletedId": tid}
 
 
 @router.get("/{tournament_id}/matches/{match_id}")
