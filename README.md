@@ -1,6 +1,8 @@
 # DaRI AI Picture Mirror - Backend API
 
-> Production-oriented, modular FastAPI backend skeleton for the **DaRI AI Picture Mirror** application, architected for Amazon ECS Fargate, AWS RDS PostgreSQL, and Amazon S3 in `ap-south-2` (Hyderabad).
+> **New Interns & Handover:** Start with [INTERN_GUIDE.md](./INTERN_GUIDE.md) for the up-to-date local setup (including local PostgreSQL Docker setup), architecture rules (OpenAI proxy, anti-cheat, cache busting), testing, and AWS ECS deployment runbook.
+
+> Production-oriented, modular FastAPI backend and HTML5 Arcade frontend for the **DaRI AI Picture Mirror** application (`dariai.in` / `gaming.dariai.in`), deployed on Amazon ECS Fargate, AWS RDS PostgreSQL, and Amazon S3 in `ap-south-2` (Hyderabad).
 
 ---
 
@@ -34,10 +36,10 @@ Welcome to the **DaRI AI Picture Mirror** project! This guide walks you through 
 
 ### 🧩 What is This Project?
 This repository is a full-stack AI-powered arcade game and image processing platform:
-- **Backend**: Python 3.12 + FastAPI with asynchronous REST routes (`/api/players`, `/api/auth`, `/api/tournaments`, `/health`).
-- **Database**: PostgreSQL (AWS RDS) managed with SQLAlchemy 2.0 ORM and Alembic migrations.
+- **Backend**: Python 3.12+ + FastAPI with REST routes (`/api/ai`, `/api/auth`, `/api/players`, `/api/tournaments`, `/api/challenges`, `/health`).
+- **Database**: PostgreSQL (AWS RDS) managed with SQLAlchemy 2.0 ORM and Alembic migrations (`001`, `002`).
 - **Frontend**: Vanilla JavaScript / HTML5 Arcade game located in `www/` (served directly by FastAPI at `/`).
-- **AI Engines**: Bespoke prompt generation supporting OpenAI DALL-E with automatic zero-config fallback to **Pollinations AI** and offline generative canvas.
+- **AI Engines**: Server-side OpenAI proxy (`/api/ai/chat`, `/api/ai/images`) supporting `gpt-image-1-mini`, `gpt-image-1.5`, `dall-e-3`, and `gpt-4o-mini` with fallback to visual subject search and offline generative canvas.
 
 ---
 
@@ -542,20 +544,17 @@ aws ecs update-service `
 
 ---
 
-## 16. Implemented Features vs. Pending Placeholders
+## 16. Implemented Features Overview
+
+See [INTERN_GUIDE.md](./INTERN_GUIDE.md) for full developer & deployment details.
 
 | Component | Status | Details |
 |---|---|---|
-| **FastAPI Core Skeleton** | **Implemented** | Modular app factory, routers, lifespan, CORS, error handling |
-| **Pydantic Configuration** | **Implemented** | Environment loading, safe URI building, password masking |
-| **Structured Logging** | **Implemented** | Formatted logs with sensitive credential redactor |
-| **SQLAlchemy 2.x Engine** | **Implemented** | Pooled connections, `get_db` dependency, `SELECT 1` ping |
-| **Alembic Migrations** | **Implemented** | Configured for dynamic settings; initial migration `001` created |
-| **Safe Health Probes** | **Implemented** | `/health`, `/health/ready` (DB), `/health/s3` (read-only head_bucket) |
-| **S3 Service** | **Implemented** | Read-only accessibility check, credential-chain resolution |
-| **Docker Container** | **Implemented** | Python 3.12-slim, non-root user, SIGTERM handling, HEALTHCHECK |
-| **Offline Test Suite** | **Implemented** | 21 passing pytest tests covering root, health, s3, config, routes |
-| **Picture Mirror Processing** | *Pending Requirements* | Placeholder service and empty list endpoint awaiting AI model specifications |
-| **S3 Upload / Download Workflow** | *Pending Requirements* | Presigned URL placeholder methods ready for frontend upload contract |
-| **User Authentication / Auth0 / JWT**| *Pending Requirements* | Production auth deliberately omitted until authentication provider is selected |
-| **ECS Service Deployment** | *Pending AWS Trigger* | Dockerfile and deployment commands documented; awaiting ECR push & ECS task update |
+| **FastAPI Core & Static Arcade** | **Implemented** | Modular app factory, routers, CORS, no-cache HTML headers, mounts `www/` at `/` |
+| **Server-Side OpenAI Proxy** | **Implemented** | `POST /api/ai/chat` & `POST /api/ai/images` (CORS-safe, keeps API key server-side) |
+| **Auth & RBAC** | **Implemented** | Email/Google Sign-In, role-enforced `participant` default, admin-only key/role routes |
+| **Tournaments & Referee** | **Implemented** | Open lobby join, host start, knockout brackets, deletion, active subround prompt redaction |
+| **Challenges & S3 Archive** | **Implemented** | S3 challenge storage with 24-hour reuse lifecycle and presigned/proxied serving |
+| **PostgreSQL & Alembic** | **Implemented** | SQLAlchemy 2.x models and migrations (`001_initial_pictures_schema`, `002_game_schema`) |
+| **Docker & ECS Deployment** | **Implemented** | Non-root `Dockerfile`, `entrypoint.sh` migrations, ECR + ECS Fargate (`ap-south-2`) |
+| **Offline Test Suite** | **Implemented** | Unit tests covering AI proxy, tournaments, player RBAC, stats, challenges, S3, health, config |

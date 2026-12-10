@@ -205,3 +205,4 @@ def delete_player_tournament_stats(db: Session, player_id: str) -> None:
     if pid in all_stats:
         del all_stats[pid]
         _save_tournament_stats_dict(db, all_stats)
+

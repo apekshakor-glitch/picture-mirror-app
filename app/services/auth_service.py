@@ -216,10 +216,14 @@ def save_api_key(
 
 
 def get_api_key(db: Session) -> Dict[str, Any]:
-    """Retrieves whether an OpenAI API Key exists in the database."""
+    """
+    Retrieves whether an OpenAI API Key exists in the database.
+    Returns a non-secret placeholder ('server-managed') so browsers never
+    receive the raw OpenAI API key while keeping frontend checks intact.
+    """
     setting = db.get(AppSetting, "openai_api_key")
     if setting and setting.value:
-        return {"ok": True, "has_key": True, "api_key": setting.value}
+        return {"ok": True, "has_key": True, "api_key": "server-managed"}
     return {"ok": True, "has_key": False, "api_key": ""}
 
 

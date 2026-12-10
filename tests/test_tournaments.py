@@ -8,12 +8,18 @@ from app.api.routes.tournaments import (
     list_tournaments,
     get_tournament,
     join_tournament,
+    leave_tournament_lobby,
+    start_tournament_lobby,
+    delete_tournament,
     get_match,
     start_subround,
     submit_subround_prompt,
     submit_subround_result,
     TournamentCreateRequest,
     TournamentJoinRequest,
+    TournamentLeaveRequest,
+    TournamentStartRequest,
+    TournamentDeleteRequest,
     SubroundStartRequest,
     SubroundPromptRequest,
     SubroundResultRequest,
@@ -26,6 +32,32 @@ class MockTournamentDB:
     def __init__(self, players=None, settings=None):
         self.players = list(players or [])
         self.settings = dict(settings or {})
+
+    def query(self, model):
+        items = self.players
+
+        class _Q:
+            def __init__(self, rows):
+                self._rows = list(rows)
+
+            def filter(self, *criteria):
+                filtered = self._rows
+                for expr in criteria:
+                    left = getattr(getattr(expr, "left", None), "name", None)
+                    right_val = getattr(getattr(expr, "right", None), "value", None)
+                    if left == "google_id" and right_val is not None:
+                        filtered = [p for p in filtered if p.google_id == right_val]
+                    elif left == "id" and right_val is not None:
+                        filtered = [p for p in filtered if str(p.id).lower() == str(right_val).lower()]
+                return _Q(filtered)
+
+            def first(self):
+                return self._rows[0] if self._rows else None
+
+        return _Q(items)
+
+    def refresh(self, item):
+        pass
 
     def get(self, model, item_id):
         if getattr(model, "__tablename__", "") == "app_settings" or getattr(model, "__name__", "") == "AppSetting":
@@ -262,4 +294,254 @@ def test_match_tiebreaker_flag():
     match = r2["match"]
     assert match["status"] == "active"
     assert match["needsTiebreaker"] is True
+
+
+def test_list_tournaments_enriched_summary():
+    """Verify list_tournaments includes frontend summary fields (playerCount, roundLabel, readyCount, championName)."""
+    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    db = MockTournamentDB([admin])
+
+    bracket = [
+        [
+            {"matchIndex": 0, "playerA": {"id": "P1", "name": "Alice"}, "playerB": {"id": "P2", "name": "Bob"}, "status": "ready"}
+        ]
+    ]
+    create_tournament(
+        TournamentCreateRequest(
+            name="Quick Cup",
+            adminPlayerId="P9",
+            game="prompt-mirror",
+            levels=[1],
+            players=[{"id": "P1", "name": "Alice"}, {"id": "P2", "name": "Bob"}],
+            bracket=bracket,
+        ),
+        db=db,
+        current_admin=admin,
+    )
+
+    listed = list_tournaments(game="prompt-mirror", db=db, _current_player=admin)
+    assert len(listed["tournaments"]) == 1
+    t = listed["tournaments"][0]
+    assert t["playerCount"] == 2
+    assert t["readyCount"] == 1
+    assert t["roundLabel"] == "Final"
+    assert t["championName"] is None
+
+
+def test_lobby_join_leave_and_host_start_flow():
+    """Verify creating an open lobby, dynamic player join/leave, admin-only start, and bracket generation."""
+    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    p1 = Player(id="P1", name="Alice", email="a@test.com", role="participant")
+    p2 = Player(id="P2", name="Bob", email="b@test.com", role="participant")
+    p3 = Player(id="P3", name="Charlie", email="c@test.com", role="participant")
+    db = MockTournamentDB([admin, p1, p2, p3])
+
+    # 1. Host creates open lobby without specifying players or bracket
+    created = create_tournament(
+        TournamentCreateRequest(
+            name="PSG Tech Open",
+            adminPlayerId="P9",
+            game="prompt-mirror",
+            levels=[2, 2, 2],
+            theme="space-odyssey",
+        ),
+        db=db,
+        current_admin=admin,
+    )
+    assert created["ok"] is True
+    t = created["tournament"]
+    tid = t["id"]
+    assert t["status"] == "lobby"
+    assert t["playerCount"] == 0
+    assert t["roundLabel"] == "Lobby — open to join"
+    assert t["difficultyLevel"] == 2
+    assert t["roundsPerMatch"] == 3
+    assert t["theme"] == "space-odyssey"
+
+    # 2. Cannot start with < 2 players
+    j1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db, current_player=p1)
+    assert j1["ok"] is True
+    assert j1["state"] == "lobby"
+    assert j1["tournament"]["playerCount"] == 1
+
+    with pytest.raises(HTTPException) as exc_too_few:
+        start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P9"), db=db, current_admin=admin)
+    assert exc_too_few.value.status_code == 400
+
+    # 3. More players join dynamically (joining twice is deduplicated)
+    join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db, current_player=p1)
+    join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db, current_player=p2)
+    j3 = join_tournament(tid, TournamentJoinRequest(playerId="P3"), db=db, current_player=p3)
+    assert j3["tournament"]["playerCount"] == 3
+
+    # Test leave & re-join
+    left = leave_tournament_lobby(tid, TournamentLeaveRequest(playerId="P3"), db=db, current_player=p3)
+    assert left["ok"] is True
+    assert left["tournament"]["playerCount"] == 2
+    join_tournament(tid, TournamentJoinRequest(playerId="P3"), db=db, current_player=p3)
+
+    # 4. Non-admin cannot start tournament
+    with pytest.raises(HTTPException) as exc_forbidden:
+        start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P1"), db=db, current_admin=p1)
+    assert exc_forbidden.value.status_code == 403
+
+    # 5. Admin starts tournament -> bracket built for 3 players (2 rounds, 1 bye auto-resolved)
+    started = start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P9"), db=db, current_admin=admin)
+    assert started["ok"] is True
+    st = started["tournament"]
+    assert st["status"] == "ready"
+    assert len(st["bracket"]) == 2
+    assert len(st["bracket"][0]) == 2  # 1 real match + 1 bye
+    assert len(st["bracket"][1]) == 1  # Final
+    assert st["levels"] == [2, 2, 2]
+    assert st["theme"] == "space-odyssey"
+
+    # Joined player gets matching levels and theme when joining match
+    j_p1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db, current_player=p1)
+    if j_p1["state"] == "playing":
+        assert j_p1["levels"] == [2, 2, 2]
+        assert j_p1["theme"] == "space-odyssey"
+
+    # Joined players can now join into active play/waiting; late unregistered user is rejected
+    late = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db, current_player=admin)
+    assert late["ok"] is False
+    assert "already started" in late["error"]
+
+
+def test_delete_tournament_admin_only():
+    """Verify only admins can delete tournaments and deleted tournaments disappear from list."""
+    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    participant = Player(id="P1", name="Alice", email="a@test.com", role="participant")
+    db = MockTournamentDB([admin, participant])
+
+    created = create_tournament(
+        TournamentCreateRequest(name="Temp Cup", adminPlayerId="P9", game="prompt-mirror", levels=[1]),
+        db=db,
+        current_admin=admin,
+    )
+    tid = created["tournament"]["id"]
+    assert len(list_tournaments(game="prompt-mirror", db=db, _current_player=admin)["tournaments"]) == 1
+
+    # Non-admin session -> 403
+    with pytest.raises(HTTPException) as exc1:
+        delete_tournament(tid, TournamentDeleteRequest(), db=db, current_admin=participant)
+    assert exc1.value.status_code == 403
+
+    # Participant -> 403
+    with pytest.raises(HTTPException) as exc2:
+        delete_tournament(tid, TournamentDeleteRequest(adminPlayerId="P1"), db=db, current_admin=participant)
+    assert exc2.value.status_code == 403
+
+    # Admin deleting non-existent ID -> 404
+    with pytest.raises(HTTPException) as exc3:
+        delete_tournament("T0000", TournamentDeleteRequest(adminPlayerId="P9"), db=db, current_admin=admin)
+    assert exc3.value.status_code == 404
+
+    # Admin deletes valid tournament -> removed
+    deleted = delete_tournament(tid, TournamentDeleteRequest(adminPlayerId="P9"), db=db, current_admin=admin)
+    assert deleted["ok"] is True
+    assert deleted["deletedId"] == tid
+    assert len(list_tournaments(game="prompt-mirror", db=db, _current_player=admin)["tournaments"]) == 0
+
+
+def test_active_subround_hides_prompt_until_done():
+    """Verify get_match and get_tournament do not expose hiddenPrompt while subround is active."""
+    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    p1 = Player(id="P1", name="Alice", email="a@test.com", role="participant")
+    p2 = Player(id="P2", name="Bob", email="b@test.com", role="participant")
+    db = MockTournamentDB([admin, p1, p2])
+
+    t_res = create_tournament(
+        TournamentCreateRequest(name="Fair Cup", adminPlayerId="P9", levels=[1]),
+        db=db,
+        current_admin=admin,
+    )
+    tid = t_res["tournament"]["id"]
+    join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db, current_player=p1)
+    join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db, current_player=p2)
+    start_tournament_lobby(tid, TournamentStartRequest(adminPlayerId="P9"), db=db, current_admin=admin)
+    match_id = "0:0"
+
+    start_subround(
+        tid,
+        match_id,
+        SubroundStartRequest(
+            playerId="P1",
+            index=0,
+            level=1,
+            hiddenPrompt="secret golden ringed planet",
+            originalImage={"kind": "url", "value": "img1"},
+        ),
+        db=db,
+        current_player=p1,
+    )
+
+    # Active subround -> hiddenPrompt redacted in match polling and tournament bracket
+    live_match = get_match(tid, match_id, db=db, _current_player=p1)["match"]
+    assert live_match["subRounds"][0]["status"] == "active"
+    assert live_match["subRounds"][0]["hiddenPrompt"] == ""
+
+    live_tournament = get_tournament(tid, db=db, _current_player=p1)["tournament"]
+    assert live_tournament["bracket"][0][0]["subRounds"][0]["hiddenPrompt"] == ""
+
+    # Complete the subround for both players
+    submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P1", prompt="planet"), db=db, current_player=p1)
+    submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P2", prompt="saturn"), db=db, current_player=p2)
+    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=80, feedback="Good"), db=db, current_player=p1)
+    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=85, feedback="Better"), db=db, current_player=p2)
+
+    # Done subround -> hiddenPrompt revealed for post-round review
+    done_match = get_match(tid, match_id, db=db, _current_player=p1)["match"]
+    assert done_match["subRounds"][0]["status"] == "done"
+    assert done_match["subRounds"][0]["hiddenPrompt"] == "secret golden ringed planet"
+
+
+def test_tournament_lifecycle_endpoints_require_session_csrf_and_admin(client):
+    """HTTP routes /leave, /start, and /delete must reject unauthenticated callers and forged admin IDs."""
+    from unittest.mock import patch
+    from app.core.config import get_settings
+    from app.db.session import get_db
+    from app.main import app
+
+    admin = Player(id="P9", name="HostAdmin", email="host@gmail.com", role="admin", google_id="sub-admin")
+    p1 = Player(id="P1", name="Alice", email="a@gmail.com", role="participant", google_id="sub-p1")
+    db = MockTournamentDB([admin, p1])
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        # Unauthenticated rejected
+        assert client.post("/api/tournaments/T1234/leave", json={"playerId": "P1"}).status_code in (401, 403)
+        assert client.post("/api/tournaments/T1234/start", json={"adminPlayerId": "P9"}).status_code in (401, 403)
+        assert client.post("/api/tournaments/T1234/delete", json={"adminPlayerId": "P9"}).status_code in (401, 403)
+
+        # Sign in as participant P1 and verify forged adminPlayerId is rejected with 403
+        cid = get_settings().get_google_client_id()
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value={
+                "iss": "https://accounts.google.com",
+                "aud": cid,
+                "sub": "sub-p1",
+                "email": "a@gmail.com",
+                "email_verified": True,
+                "name": "Alice",
+                "exp": 4102444800,
+            },
+        ):
+            assert client.post("/api/auth/google", json={"credential": "ok"}).status_code == 200
+        csrf = client.cookies.get("dariai_csrf")
+        assert client.post(
+            "/api/tournaments/T1234/start",
+            json={"adminPlayerId": "P9"},
+            headers={"X-CSRF-Token": csrf},
+        ).status_code == 403
+        assert client.post(
+            "/api/tournaments/T1234/delete",
+            json={"adminPlayerId": "P9"},
+            headers={"X-CSRF-Token": csrf},
+        ).status_code == 403
+    finally:
+        app.dependency_overrides.clear()
+
+
+
 

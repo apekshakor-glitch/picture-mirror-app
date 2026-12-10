@@ -4,6 +4,7 @@ Stores and manages tournament brackets, match refereeing, and multiplayer event 
 Matches the contract expected by www/app.js.
 """
 
+import copy
 import json
 import logging
 import random
@@ -40,12 +41,28 @@ class TournamentCreateRequest(BaseModel):
     organizerId: Optional[str] = None
     adminPlayerId: Optional[str] = None
     levels: Optional[List[int]] = [1, 2, 3]
+    theme: Optional[str] = "cyberpunk"
     players: Optional[Any] = []
     bracket: Optional[List[List[Dict[str, Any]]]] = []
 
 
 class TournamentJoinRequest(BaseModel):
     playerId: str
+    playerName: Optional[str] = None
+
+
+class TournamentLeaveRequest(BaseModel):
+    playerId: str
+
+
+class TournamentStartRequest(BaseModel):
+    adminPlayerId: Optional[str] = None
+    organizerId: Optional[str] = None
+
+
+class TournamentDeleteRequest(BaseModel):
+    adminPlayerId: Optional[str] = None
+    organizerId: Optional[str] = None
 
 
 class SubroundStartRequest(BaseModel):
@@ -106,7 +123,10 @@ def advance_winner(tournament: dict, match: dict) -> None:
     # Check if final round was won
     if next_round_idx >= len(bracket):
         tournament["status"] = "completed"
-        tournament["champion"] = match.get("winner")
+        winner = match.get("winner")
+        tournament["champion"] = winner
+        if isinstance(winner, dict):
+            tournament["championId"] = winner.get("id")
         return
 
     next_match_idx = match["matchIndex"] // 2
@@ -136,6 +156,126 @@ def _find_match(tournament: dict, match_id: str) -> Optional[dict]:
     return None
 
 
+def _enrich_tournament_summary(t: dict) -> dict:
+    """Adds computed display metadata expected by frontend tournament lists & brackets."""
+    bracket = t.get("bracket") or []
+    ready_count = 0
+    active_round_idx = max(0, len(bracket) - 1) if bracket else 0
+    found_active = False
+
+    for r_idx, rnd in enumerate(bracket):
+        for m in rnd:
+            st = m.get("status")
+            if st in ("ready", "active"):
+                ready_count += 1
+                if not found_active:
+                    active_round_idx = r_idx
+                    found_active = True
+            elif st == "pending" and not found_active:
+                active_round_idx = r_idx
+                found_active = True
+
+    champ = t.get("champion")
+    champ_name = champ.get("name") if isinstance(champ, dict) else t.get("championName")
+    champ_id = champ.get("id") if isinstance(champ, dict) else t.get("championId")
+
+    levels_list = t.get("levels") or [1]
+    enriched = dict(t)
+    enriched["bracket"] = [
+        [_redact_active_match_prompts(m) for m in rnd]
+        for rnd in bracket
+    ]
+    enriched["playerCount"] = len(t.get("players") or [])
+    enriched["readyCount"] = ready_count
+    enriched["difficultyLevel"] = levels_list[0] if levels_list else 1
+    enriched["roundsPerMatch"] = len(levels_list)
+    enriched["theme"] = t.get("theme", "cyberpunk")
+    if t.get("status") == "lobby":
+        enriched["roundLabel"] = "Lobby — open to join"
+    else:
+        enriched["roundLabel"] = round_name_for_bracket(bracket, active_round_idx) if bracket else "Match"
+    enriched["championId"] = champ_id
+    enriched["championName"] = champ_name
+    return enriched
+
+
+def _build_knockout_bracket(players: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
+    """Builds a randomized single-elimination knockout bracket with round-0 byes."""
+    deduped = []
+    seen_ids = set()
+    for p in players:
+        if isinstance(p, dict):
+            pid = str(p.get("id") or "").strip()
+            pname = str(p.get("name") or pid).strip()
+        else:
+            pid = str(p).strip()
+            pname = pid
+        if pid and pid.lower() not in seen_ids:
+            seen_ids.add(pid.lower())
+            deduped.append({"id": pid, "name": pname})
+
+    random.shuffle(deduped)
+    n = len(deduped)
+    size = 1
+    while size < n:
+        size *= 2
+    byes = size - n
+
+    bye_players = deduped[:byes]
+    match_players = deduped[byes:]
+    slot_descriptors = [(p, None) for p in bye_players]
+    for i in range(0, len(match_players), 2):
+        slot_descriptors.append((match_players[i], match_players[i + 1]))
+    random.shuffle(slot_descriptors)
+
+    round0 = []
+    for m_idx, (pA, pB) in enumerate(slot_descriptors):
+        m_status = "ready" if (pA and pB) else ("bye" if (pA and not pB) else "pending")
+        round0.append(
+            {
+                "id": f"0:{m_idx}",
+                "roundIndex": 0,
+                "matchIndex": m_idx,
+                "playerA": pA,
+                "playerB": pB,
+                "status": m_status,
+                "winner": None,
+                "winnerId": None,
+                "totals": {},
+                "subRounds": [],
+                "needsTiebreaker": False,
+            }
+        )
+
+    bracket = [round0]
+    prev_count = len(round0)
+    r_idx = 1
+    while prev_count > 1:
+        count = prev_count // 2
+        current_round = []
+        for m_idx in range(count):
+            current_round.append(
+                {
+                    "id": f"{r_idx}:{m_idx}",
+                    "roundIndex": r_idx,
+                    "matchIndex": m_idx,
+                    "playerA": None,
+                    "playerB": None,
+                    "status": "pending",
+                    "winner": None,
+                    "winnerId": None,
+                    "totals": {},
+                    "subRounds": [],
+                    "needsTiebreaker": False,
+                }
+            )
+        bracket.append(current_round)
+        prev_count = count
+        r_idx += 1
+
+    return bracket
+
+
 # --- Endpoints ---
 
 @router.get("")
@@ -151,7 +291,7 @@ def list_tournaments(
         tournaments = [t for t in tournaments if t.get("game") == game]
     # Sort descending by creation time
     tournaments.sort(key=lambda t: t.get("createdAt", 0), reverse=True)
-    return {"tournaments": tournaments}
+    return {"tournaments": [_enrich_tournament_summary(t) for t in tournaments]}
 
 
 @router.post("/create")
@@ -209,19 +349,21 @@ def create_tournament(
             current_round.append(match_obj)
         bracket.append(current_round)
 
+    is_lobby = len(bracket) == 0
     tournament = {
         "id": tid,
         "name": (payload.name or "Tournament").strip(),
         "game": payload.game or "prompt-mirror",
         "organizerId": admin_id,
         "createdAt": time.time(),
-        "status": "ready",
+        "status": "lobby" if is_lobby else "ready",
         "bracket": bracket,
         "players": payload.players or [],
         "levels": payload.levels or [1, 2, 3],
+        "theme": (payload.theme or "cyberpunk").strip(),
     }
 
-    # Automatically resolve round 0 byes
+    # Automatically resolve round 0 byes when created with a pre-built bracket
     if bracket and len(bracket) > 0:
         for m in bracket[0]:
             if m.get("status") == "bye":
@@ -232,9 +374,9 @@ def create_tournament(
 
     t_dict[tid] = tournament
     _save_tournaments_dict(db, t_dict)
-    logger.info("Created tournament %s (%s) with %d rounds", tid, tournament["name"], len(bracket))
+    logger.info("Created tournament %s (%s) status=%s with %d rounds", tid, tournament["name"], tournament["status"], len(bracket))
 
-    return {"ok": True, "tournament": tournament}
+    return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
 
 
 @router.get("/{tournament_id}")
@@ -248,7 +390,7 @@ def get_tournament(
     tournament = t_dict.get(tournament_id.strip().upper())
     if not tournament:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found.")
-    return {"ok": True, "tournament": tournament}
+    return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
 
 
 @router.post("/{tournament_id}/join")
@@ -273,6 +415,32 @@ def join_tournament(
     player_id = payload.playerId.strip()
     bracket = tournament.get("bracket", [])
     t_name = tournament.get("name", "Tournament")
+
+    # 0. If tournament is in open lobby state, register the signed-in player automatically
+    if tournament.get("status") == "lobby":
+        players_list = tournament.setdefault("players", [])
+        already_joined = any(
+            (p.get("id") if isinstance(p, dict) else str(p)).strip().lower() == player_id.lower()
+            for p in players_list
+        )
+        if not already_joined:
+            db_player = db.get(Player, player_id)
+            resolved_id = db_player.id if db_player else player_id
+            resolved_name = (
+                db_player.name
+                if db_player
+                else ((payload.playerName or "").strip() or player_id)
+            )
+            players_list.append({"id": resolved_id, "name": resolved_name})
+            _save_tournaments_dict(db, t_dict)
+            logger.info("Player %s (%s) joined lobby %s", resolved_name, resolved_id, tid)
+
+        return {
+            "ok": True,
+            "state": "lobby",
+            "tournamentName": t_name,
+            "tournament": _enrich_tournament_summary(tournament),
+        }
 
     # 1. Check if tournament is completed and player is champion
     if tournament.get("status") == "completed" or (bracket and bracket[-1] and bracket[-1][0].get("winnerId")):
@@ -299,7 +467,10 @@ def join_tournament(
                 break
 
     if not player_found:
-        return {"ok": False, "error": "Player is not registered in this tournament."}
+        return {
+            "ok": False,
+            "error": "This tournament has already started and you were not registered in the lobby.",
+        }
 
     # 3. Check if player has already been eliminated in an earlier completed match
     for round_matches in bracket:
@@ -335,12 +506,139 @@ def join_tournament(
                         "role": role,
                         "tournamentName": t_name,
                         "levels": tournament.get("levels", [1, 2, 3]),
+                        "theme": tournament.get("theme", "cyberpunk"),
                         "match": m,
                     }
                 elif m.get("status") in ("pending", "bye") or not pA or not pB:
                     return {"ok": True, "state": "waiting", "tournamentName": t_name}
 
     return {"ok": True, "state": "waiting", "tournamentName": t_name}
+
+
+@router.post("/{tournament_id}/leave")
+def leave_tournament_lobby(
+    tournament_id: str,
+    payload: TournamentLeaveRequest,
+    db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_mutating_player),
+):
+    """Allows a signed-in player (or admin) to leave a tournament while it is still in the lobby phase."""
+    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Cannot leave a tournament lobby as another player.",
+        )
+    t_dict = _get_tournaments_dict(db)
+    tid = tournament_id.strip().upper()
+    tournament = t_dict.get(tid)
+    if not tournament:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found.")
+
+    if tournament.get("status") != "lobby":
+        return {"ok": False, "error": "Cannot leave after the tournament has started."}
+
+    pid = payload.playerId.strip().lower()
+    tournament["players"] = [
+        p
+        for p in tournament.get("players", [])
+        if (p.get("id") if isinstance(p, dict) else str(p)).strip().lower() != pid
+    ]
+    _save_tournaments_dict(db, t_dict)
+    return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
+
+
+@router.post("/{tournament_id}/start")
+def start_tournament_lobby(
+    tournament_id: str,
+    payload: TournamentStartRequest,
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Host/Admin starts a lobby tournament, generating the knockout bracket from joined players."""
+    if not current_admin or current_admin.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only admin users can start tournaments.",
+        )
+
+    t_dict = _get_tournaments_dict(db)
+    tid = tournament_id.strip().upper()
+    tournament = t_dict.get(tid)
+    if not tournament:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found.")
+
+    if tournament.get("status") != "lobby":
+        return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
+
+    players = tournament.get("players") or []
+    if len(players) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least 2 players must join the lobby before starting the tournament.",
+        )
+
+    bracket = _build_knockout_bracket(players)
+    tournament["bracket"] = bracket
+    tournament["status"] = "ready"
+
+    # Auto-resolve round 0 byes
+    if bracket and len(bracket) > 0:
+        for m in bracket[0]:
+            if m.get("status") == "bye":
+                m["status"] = "done"
+                m["winner"] = m.get("playerA")
+                m["winnerId"] = m["playerA"].get("id") if m.get("playerA") else None
+                advance_winner(tournament, m)
+
+    # Record tournament-start events for all joined players
+    game_name = tournament.get("game") or "prompt-mirror"
+    for p in players:
+        pid = p.get("id") if isinstance(p, dict) else str(p)
+        if pid:
+            record_player_tournament_event(
+                db=db,
+                player_id=pid,
+                game=game_name,
+                event_type="tournament-start",
+            )
+
+    _save_tournaments_dict(db, t_dict)
+    logger.info("Started tournament %s with %d players and %d rounds", tid, len(players), len(bracket))
+    return {"ok": True, "tournament": _enrich_tournament_summary(tournament)}
+
+
+@router.post("/{tournament_id}/delete")
+def delete_tournament(
+    tournament_id: str,
+    payload: TournamentDeleteRequest,
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Deletes a tournament. Strictly restricted to authenticated admin users."""
+    if not current_admin or current_admin.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only admin users can delete tournaments.",
+        )
+
+    t_dict = _get_tournaments_dict(db)
+    tid = tournament_id.strip().upper()
+    if tid not in t_dict:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tournament not found.")
+
+    del t_dict[tid]
+    _save_tournaments_dict(db, t_dict)
+    logger.info("Admin %s deleted tournament %s", current_admin.id, tid)
+    return {"ok": True, "deletedId": tid}
+
+
+def _redact_active_match_prompts(match: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a copy of a match with hiddenPrompt cleared on active subrounds."""
+    redacted = copy.deepcopy(match)
+    for sub in redacted.get("subRounds", []) or []:
+        if sub.get("status") != "done":
+            sub["hiddenPrompt"] = ""
+    return redacted
 
 
 @router.get("/{tournament_id}/matches/{match_id}")
@@ -364,7 +662,8 @@ def get_match(
     return {
         "ok": True,
         "levels": tournament.get("levels", [1, 2, 3]),
-        "match": m,
+        "theme": tournament.get("theme", "cyberpunk"),
+        "match": _redact_active_match_prompts(m),
     }
 
 

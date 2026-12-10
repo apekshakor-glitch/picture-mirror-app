@@ -395,7 +395,7 @@ const LEVELS = {
 
 
 
-// 10 Approved Themes for Picture Mirror (Day 3)
+// 10 Approved Themes for Picture Mirror (Curated for high visual clarity & prompt reproducibility)
 
 const THEMES = {
 
@@ -405,21 +405,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a glowing neon ramen cart with rain reflections", "a futuristic holographic street sign", "a cybernetic courier drone with blue thrusters", "a neon cat silhouette on a wet metal fire escape"],
+      1: [
+        "a sleek silver robot head with glowing cyan eyes centered on a dark purple background",
+        "a neon pink cat wearing sunglasses sitting on a metallic crate against a plain dark backdrop",
+        "a single glowing blue sci-fi hoverboard floating on a clean dark gray studio background",
+        "a round black drone with one bright orange camera lens on a solid navy background",
+      ],
 
-      2: ["a towering holographic billboard over a futuristic Tokyo-style highway", "a cybernetic courier on a glowing hoverbike in a neon alley", "a futuristic hacker workshop filled with floating code terminals"],
+      2: [
+        "a red futuristic motorcycle parked beside a glowing blue vending machine on a wet dark street",
+        "a yellow delivery robot holding a glowing green package in front of a neon-lit shop window",
+        "a mechanical fox sitting on a rooftop ledge looking at a giant glowing pink crescent moon",
+      ],
 
-      3: ["a multi-level cyberpunk megacity skyline with flying vehicles, neon rain, and massive holographic dragon billboards"]
+      3: [
+        "a small street food stall on the left with a red canopy, a robotic chef in the center, and two glowing blue stools on the right at night",
+        "a futuristic silver sports car parked on the left, a person in a bright yellow jacket holding a transparent umbrella in the center, and three neon pink palm trees on the right",
+      ],
 
     },
 
     styles: [
 
-      "in a hyper-detailed cyberpunk digital art style with neon color grading",
+      "as a clean 3D stylized render with sharp neon rim lighting",
 
-      "as a cinematic sci-fi concept art with volumetric fog and sharp neon highlights"
+      "as a crisp flat vector sci-fi illustration with bold outlines",
 
-    ]
+    ],
 
   },
 
@@ -429,21 +441,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a glowing blue mushroom on a mossy stone", "a magical floating wooden lantern", "a small enchanted acorn with golden runes", "a miniature fairy cottage inside a hollow tree stump"],
+      1: [
+        "a bright blue glowing mushroom with white spots on a small green mossy rock, plain dark background",
+        "a round golden glass lantern with a warm yellow candle inside, centered on a solid forest-green background",
+        "a cute baby green dragon sitting upright holding a red apple on a clean cream background",
+        "a miniature wooden treehouse on a single leafy oak branch against a clear blue sky",
+      ],
 
-      2: ["an ancient hollow oak tree with glowing blue mushrooms inside", "a crystal deer drinking from a bioluminescent forest pool", "a hidden fairy village carved into colossal mossy tree trunks"],
+      2: [
+        "a white stag with golden antlers standing beside a clear blue pond under two tall pine trees",
+        "a brown wooden cottage with a bright red door and a stone chimney surrounded by colorful wildflowers",
+        "a purple owl wearing a tiny wizard hat perched on an open leather spellbook on a mossy stump",
+      ],
 
-      3: ["an ancient druidic tree sanctuary with floating crystal spires, glowing spirit animals, and twilight bioluminescence"]
+      3: [
+        "a wooden arched bridge on the left over a clear blue stream, a stone tower with a pointed blue roof in the center, and two giant glowing orange mushrooms on the right at sunset",
+        "a red fox sitting in the foreground on the left, a glowing crystal sword stuck in a mossy rock in the center, and snow-capped mountains behind pine trees in the background",
+      ],
 
     },
 
     styles: [
 
-      "as an enchanting fantasy digital painting with ethereal lighting",
+      "as a clean Studio Ghibli-inspired watercolor illustration",
 
-      "in the style of a lush hand-painted magical anime background with soft dust motes"
+      "as a bright 3D Pixar-style cartoon render",
 
-    ]
+    ],
 
   },
 
@@ -453,21 +477,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a glowing deep-sea jellyfish", "a pearl inside an ornate golden oyster shell", "a colorful sea turtle swimming over coral", "a bioluminescent starfish on black volcanic sand"],
+      1: [
+        "a bright pink translucent jellyfish centered on a solid deep-blue underwater background",
+        "a large white pearl resting inside a golden open clam shell on a clean teal background",
+        "a bright green and yellow sea turtle swimming upward against a clean turquoise water background",
+        "an orange five-armed starfish resting on smooth white sand against a solid blue backdrop",
+      ],
 
-      2: ["a submerged Greco-Roman marble temple surrounded by vibrant corals", "a giant glowing jellyfish drifting past an underwater sea cliff", "an ancient treasure chest covered in barnacles and sea anemones"],
+      2: [
+        "a bright red submarine with three round yellow portholes cruising past purple coral",
+        "an open wooden treasure chest overflowing with gold coins resting next to a sunken anchor on white sand",
+        "a blue whale swimming under golden sunbeams above a bright orange coral reef",
+      ],
 
-      3: ["a vast bioluminescent deep sea trench with submerged megalithic ruins, glowing leviathans, and deep water pressure caustics"]
+      3: [
+        "a yellow scuba diver floating on the left, an ancient white marble pillar covered in pink coral in the center, and a school of five orange clownfish on the right in clear blue water",
+        "a classic sunken wooden sailboat resting on ocean sand in the center, flanked by green kelp on the left and a giant purple octopus sitting on rocks on the right",
+      ],
 
     },
 
     styles: [
 
-      "as a vivid underwater digital illustration with aquatic sun rays",
+      "as a clean underwater 3D Pixar-style animation render",
 
-      "in a moody cinematic deep-sea photographic style with glowing caustic lighting"
+      "as a crisp children's storybook watercolor illustration",
 
-    ]
+    ],
 
   },
 
@@ -477,21 +513,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a shiny astronaut helmet reflecting Earth", "a miniature solar exploration probe", "a floating gold asteroid nugget", "a stylized lunar module on dusty regolith"],
+      1: [
+        "a shiny white astronaut helmet with a gold visor centered on a solid black starry background",
+        "a bright red and white retro rocket ship pointing upward on a solid navy blue sky",
+        "a ringed golden planet like Saturn isolated on a clean deep-purple space background",
+        "a cute white six-wheeled space rover centered on plain orange Martian sand",
+      ],
 
-      2: ["an astronaut floating untethered with a giant purple nebula in the background", "a futuristic ring-shaped space station orbiting a Saturn-like planet", "a planetary rover exploring a crater with two moons in the sky"],
+      2: [
+        "an astronaut in a white suit sitting on a gray crescent moon holding a small yellow star",
+        "a sleek silver flying saucer hovering above a bright red rocky desert canyon under a starry sky",
+        "a white space shuttle launching upward from a desert launchpad with two large orange clouds of smoke",
+      ],
 
-      3: ["an interstellar armada orbiting a Dyson sphere with solar flares and swirling star clusters in ultra-detailed 8K sci-fi rendering"]
+      3: [
+        "an astronaut planting a bright blue flag on the left on gray lunar ground, a white lunar lander module in the center, and a giant blue-and-green Earth rising in the black sky on the right",
+        "a glass dome greenhouse on red Martian soil in the center with green plants inside, a yellow rover parked on the left, and two moons visible in a purple twilight sky",
+      ],
 
     },
 
     styles: [
 
-      "as an awe-inspiring photorealistic space rendering",
+      "as a clean 3D stylized render with crisp lighting",
 
-      "in a retro 1970s sci-fi book cover illustration style with vibrant cosmic hues"
+      "as a bold retro 1970s space poster illustration",
 
-    ]
+    ],
 
   },
 
@@ -501,21 +549,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a ceramic mug of latte with leaf latte art", "a single glazed cinnamon roll on a plate", "a steaming teapot with lemon slice", "a slice of warm pumpkin pie on a rustic saucer"],
+      1: [
+        "a white ceramic mug of hot coffee with a heart in the foam on a plain wooden tabletop",
+        "a single golden flaky croissant on a small blue ceramic plate on a clean cream tablecloth",
+        "a bright yellow ceramic teapot with steam rising from the spout on a solid warm-beige background",
+        "a slice of orange pumpkin pie topped with white whipped cream on a plain white saucer",
+      ],
 
-      2: ["a rainy window seat at a bakery looking out at golden maple leaves", "a sleeping calico cat curled up on a velvet armchair by a fireplace", "a wooden cafe table with fresh croissants, coffee, and a vase of wildflowers"],
+      2: [
+        "an orange tabby cat sleeping curled up on a green velvet armchair beside a wooden bookshelf",
+        "a steaming ceramic coffee cup next to two chocolate croissants and a small jar of yellow sunflowers on a wooden table",
+        "a wooden bakery counter displaying three colorful cupcakes under a glass dome next to a brass espresso machine",
+      ],
 
-      3: ["an entire bustling rustic coffee roastery and bookshop with rain cascading outside, warm string lights, and antique bookshelves"]
+      3: [
+        "a round wooden cafe table in the foreground with a red teapot and two white teacups, a rainy arched window in the center looking out at orange autumn trees, and warm hanging bulbs at the top",
+        "a cozy corner bookstore cafe with tall brown bookshelves on the left, a green leather sofa with a sleeping white cat in the center, and a bright fireplace with orange flames on the right",
+      ],
 
     },
 
     styles: [
 
-      "as a warm cozy watercolor painting with soft amber lighting",
+      "as a warm clean watercolor painting",
 
-      "in a charming storybook illustration style with delicate textures and warm tones"
+      "as a crisp studio photograph with soft natural daylight",
 
-    ]
+    ],
 
   },
 
@@ -525,21 +585,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a brass pocket watch with exposed gears", "a miniature steam pressure gauge", "a mechanical copper dragonfly", "a leather goggles pair resting on a brass valve"],
+      1: [
+        "an open round gold pocket watch showing clean brass gears on a plain dark brown background",
+        "a single copper mechanical owl figurine with big amber eyes centered on a clean wooden surface",
+        "a pair of brown leather aviator goggles with round brass frames on a solid cream background",
+        "a shiny brass hot-air balloon model with a striped red-and-cream balloon on a plain light gray background",
+      ],
 
-      2: ["a mechanical brass owl with glowing amber crystal eyes on a workbench", "an intricate clockwork pocket watch with exposed moving gears and ruby gems", "an eccentric inventor's desk covered in blueprints and brass measuring tools"],
+      2: [
+        "a vintage brass microscope sitting beside an open parchment blueprint and a glowing glass lightbulb on a wooden desk",
+        "a small copper wind-up robot holding a large silver wrench on a wooden workbench",
+        "a red vintage locomotive train puffing white steam across a tall stone arched bridge",
+      ],
 
-      3: ["a massive Victorian inventor's laboratory with towering brass furnaces, copper steam pipes, clockwork automata, and gear mechanisms"]
+      3: [
+        "a wooden workbench in the foreground with a brass telescope on the left, a stack of three thick leather books in the center, and a glowing glass lantern on the right in front of a round arched window",
+        "a grand bronze airship hovering in the center sky, two white fluffy clouds on the left, and a tall clocktower with a glowing gold clock face on the right at sunset",
+      ],
 
     },
 
     styles: [
 
-      "in an intricate Victorian steampunk illustration style with warm metallic tones",
+      "as a clean 3D stylized render with warm studio lighting",
 
-      "as a detailed digital concept art with brass, copper, and amber highlights"
+      "as a crisp hand-inked and colored storybook illustration",
 
-    ]
+    ],
 
   },
 
@@ -549,21 +621,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a melting pocket watch draped over a rock", "a floating green apple wearing a bowler hat", "an ornate key floating in a crystal sphere", "a chess knight carved from ocean water"],
+      1: [
+        "a shiny green apple floating above an open brown book against a clear blue sky with white clouds",
+        "a golden pocket watch melting gently over the edge of a white cube on a plain pastel-blue background",
+        "a bright yellow door standing alone in the middle of smooth pink desert sand",
+        "a giant white coffee cup floating in a calm blue ocean like a boat",
+      ],
 
-      2: ["a floating island with a single lighthouse casting light into a starry void", "a melting pocket watch draped over a floating crystal chessboard", "a grand staircase winding up into clouds of colorful butterflies"],
+      2: [
+        "a red hot-air balloon shaped like a giant lightbulb floating above green rolling hills",
+        "a white chess knight standing on a giant black-and-white checkered floor leading toward an orange horizon",
+        "a wooden ladder leaning upright against a glowing full yellow moon in a deep-blue night sky",
+      ],
 
-      3: ["an expansive metaphysical desert where giant antique mirror frames open into ocean waves beneath two eclipsing suns"]
+      3: [
+        "a turquoise classic bicycle parked on the left on pink sand, a tall freestanding wooden archway opening into a starry night sky in the center, and three floating white clouds on the right under bright daylight",
+        "a giant silver wristwatch lying across grassy hills in the center, a tiny red sailboat gliding on a mirror-like puddle on the left, and a bright orange sun setting on the right",
+      ],
 
     },
 
     styles: [
 
-      "in the visionary surrealist oil painting style reminiscent of Salvador Dali",
+      "as a clean surrealist painting with crisp edges and bright clear colors",
 
-      "as a dreamlike metaphysical painting with sharp shadows, impossible geometry, and vivid skies"
+      "as a crisp 3D minimalist digital art render",
 
-    ]
+    ],
 
   },
 
@@ -573,21 +657,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a cracked marble bust of a Greek philosopher", "a golden chalice with engraved mythological battles", "a bronze Spartan helmet with red crest", "an ancient carved stone scarab"],
+      1: [
+        "a bronze Spartan helmet with a tall bright red horsehair crest centered on a plain beige background",
+        "an ornate golden trophy chalice with two curved handles centered on a solid dark marble backdrop",
+        "a shiny white marble owl statue perched on a small stone pedestal against a clear blue sky",
+        "a glowing golden lightning bolt emblem resting on a clean white marble slab",
+      ],
 
-      2: ["a marble statue of a winged goddess overlooking a mountain valley at sunrise", "an ancient Parthenon-inspired temple with golden sunbeams pouring through pillars", "a hidden ceremonial altar flanked by twin stone lions in an overgrown olive grove"],
+      2: [
+        "a white marble Greek temple with six tall columns on a grassy hill beneath bright morning sunlight",
+        "a winged white horse Pegasus standing on a rocky cliff overlooking a bright turquoise sea",
+        "an ancient stone fountain shaped like a lion's head pouring clear blue water into a circular marble basin",
+      ],
 
-      3: ["the summit of Mount Olympus with Olympian marble palaces, golden statues, celestial cloudscapes, and divine light"]
+      3: [
+        "two tall white marble pillars on the left, a golden statue of Athena holding a spear in the center, and three green olive trees on the right under a warm golden sunrise sky",
+        "a stone staircase leading up the center to a white temple entrance, flanked by two glowing orange braziers on the left and right against purple twilight mountains",
+      ],
 
     },
 
     styles: [
 
-      "as a dramatic classical oil painting with warm golden-hour chiaroscuro",
+      "as a crisp classical oil painting with clear shapes and warm sunlight",
 
-      "in an epic historical landscape painting style with heroic atmosphere"
+      "as a clean 3D architectural storybook illustration",
 
-    ]
+    ],
 
   },
 
@@ -597,21 +693,33 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a steaming bowl of ramen with chopsticks", "a paper lantern glowing red with Japanese calligraphy", "a colorful dango skewer on a ceramic plate", "a vintage Japanese vending machine glowing at night"],
+      1: [
+        "a steaming white ceramic bowl of ramen with two wooden chopsticks, a boiled egg, and green scallions on a plain cream background",
+        "a single bright red paper lantern hanging against a clean dark navy night sky",
+        "a pastel blue Japanese vending machine glowing softly against a plain gray sidewalk background",
+        "a white and gold lucky cat figurine waving one paw centered on a solid red background",
+      ],
 
-      2: ["a cozy street food stall with red paper lanterns and steaming dumplings", "a cobblestone alleyway in Kyoto illuminated by paper lanterns during rain", "a retro confectionery shop with glass jars filled with colorful candy"],
+      2: [
+        "a cozy wooden ramen stand with two red hanging lanterns and a blue curtain under a twilight sky",
+        "a sleek blue commuter train crossing an elevated bridge over a calm river at golden sunset",
+        "a yellow scooter parked beside a green mailbox in front of a small flower shop with colorful potted plants",
+      ],
 
-      3: ["a bustling Tokyo night market at twilight with train overpasses, cherry blossom petals drifting, and hand-painted shop signs"]
+      3: [
+        "a cozy Japanese bakery shopfront on the left with warm yellow windows, a tall stone torii gate in the center background, and a pink cherry blossom tree dropping petals on the right on a sunny morning",
+        "a narrow cobblestone alley after rain with red paper lanterns hanging on the left, a black cat sitting on a wooden bench in the center, and a bright teal vending machine on the right",
+      ],
 
     },
 
     styles: [
 
-      "in the style of a masterfully hand-painted anime background",
+      "as a clean Studio Ghibli-style hand-painted anime illustration",
 
-      "as a vibrant Studio Ghibli-inspired watercolor and gouache illustration with warm glow"
+      "as a crisp cel-shaded modern anime artwork with vibrant clear colors",
 
-    ]
+    ],
 
   },
 
@@ -621,23 +729,35 @@ const THEMES = {
 
     subjects: {
 
-      1: ["a retro cassette tape with glowing neon tape reels", "a pair of 80s shutter shades reflecting a neon grid", "a miniature arcade joystick controller", "a futuristic sports visor with wireframe HUD"],
+      1: [
+        "a neon pink and blue retro cassette tape centered on a solid dark purple background",
+        "a glowing turquoise classic arcade cabinet with a bright yellow joystick on a plain black background",
+        "a sleek red retro boombox stereo centered on a solid magenta-and-purple gradient background",
+        "a pair of black 80s sunglasses reflecting a bright orange striped sun on a plain dark background",
+      ],
 
-      2: ["a sleek 1980s sports car parked on a reflective grid facing a giant sunset", "a neon wireframe palm tree avenue with a neon grid highway", "an arcade cabinet glowing with vibrant vector graphics in a dark retro arcade"],
+      2: [
+        "a glossy white 1980s sports car parked on a glowing purple grid road facing a giant striped orange sun",
+        "three black silhouette palm trees standing on a neon pink horizon in front of a huge yellow sunset circle",
+        "a chrome silver robot wearing neon cyan headphones standing behind a glowing DJ turntable",
+      ],
 
-      3: ["a futuristic outrun cybercity with towering wireframe pyramids, a gigantic chrome sun, and speeding supercars on a neon grid"]
+      3: [
+        "a glowing magenta grid highway running down the center toward a huge striped orange sun, framed by two purple mountains on the left and right and two dark silhouette palm trees in the foreground",
+        "a red 1980s convertible parked on the left, a tall glowing cyan pyramid on the center horizon, and a bright pink crescent moon in a starry purple sky on the right",
+      ],
 
     },
 
     styles: [
 
-      "in an iconic 1980s synthwave digital art style with vibrant magenta and cyan neon gradients",
+      "as a clean 1980s retro synthwave poster with bold neon shapes and crisp lines",
 
-      "as a retro outrun aesthetic poster with chrome reflections, scanlines, and CRT glow"
+      "as a crisp flat vector synthwave illustration with magenta, cyan, and orange colors",
 
-    ]
+    ],
 
-  }
+  },
 
 };
 
@@ -901,7 +1021,13 @@ function applyAdminGating() {
 
   if (el("bottom-nav-setup")) el("bottom-nav-setup").hidden = !isAdmin;
 
+  if (el("nav-vault-link")) el("nav-vault-link").hidden = !identity.id;
+
   el("btn-goto-create-tournament").hidden = !isAdmin;
+
+  if (el("btn-new-tournament-from-bracket")) el("btn-new-tournament-from-bracket").hidden = !isAdmin;
+
+  if (el("btn-delete-tournament-from-bracket")) el("btn-delete-tournament-from-bracket").hidden = !isAdmin;
 
   el("tournament-hub-admin-hint").hidden = isAdmin;
 
@@ -1743,17 +1869,19 @@ async function resumeIdentityOrPrompt() {
 
 const tstate = {
 
-  players: [],       // [{id, name}]
+  players: [],       // legacy unused local roster
 
   nextPlayerId: 1,
 
-  bracket: [],        // bracket[roundIndex] = [match, match, ...]; bracket[0] is round 1 -
+  bracket: [],
 
-                       // used ONLY while locally computing a fresh fixture, before it's
+  difficultyLevel: 1, // single shared difficulty level (1, 2, or 3) across all rounds
 
-                       // posted to the server (see generateBracket()).
+  roundCount: 3,      // number of rounds per match (all played at difficultyLevel)
 
-  levels: [1, 2, 3],   // which difficulty levels each match plays, in order
+  theme: "cyberpunk", // shared theme across all rounds
+
+  levels: [1, 1, 1],  // expanded levels array sent to backend: Array(roundCount).fill(difficultyLevel)
 
 
 
@@ -1777,6 +1905,12 @@ const tstate = {
 
   myRole: null,            // "a" or "b" within activeMatchId
 
+  matchTheme: "cyberpunk",
+
+  waitingRoleASubIdx: -1,
+
+  waitingRoleASince: 0,
+
   startingSubround: false, // guards against double-firing the "start next sub-round" race
 
   generatingMyEntry: false,// guards against double-submitting my own picture/score
@@ -1785,27 +1919,43 @@ const tstate = {
 
   idealPromptSubIndex: null, // which sub-round's "AI's ideal prompt" UI is currently shown,
 
-                              // so the on-demand reveal survives repeated poll-driven re-renders
+  // so the on-demand reveal survives repeated poll-driven re-renders
 
-                              // of the same sub-round result (see renderSubroundResult).
+  // of the same sub-round result (see renderSubroundResult).
 
 };
 
 
 
-function toggleTournamentLevel(n) {
+function syncTournamentLevels() {
 
-  if (tstate.levels.includes(n)) {
+  const lvl = Number(tstate.difficultyLevel) || 1;
 
-    if (tstate.levels.length === 1) return; // keep at least one level selected
+  const cnt = Math.max(1, Math.min(3, Number(tstate.roundCount) || 1));
 
-    tstate.levels = tstate.levels.filter((lvl) => lvl !== n);
+  tstate.levels = Array.from({ length: cnt }, () => lvl);
 
-  } else {
+}
 
-    tstate.levels = tstate.levels.concat(n).sort((a, b) => a - b);
 
-  }
+
+function setTournamentDifficulty(n) {
+
+  tstate.difficultyLevel = Number(n) || 1;
+
+  syncTournamentLevels();
+
+  renderTournamentLevelPicker();
+
+}
+
+
+
+function setTournamentRoundCount(cnt) {
+
+  tstate.roundCount = Math.max(1, Math.min(3, Number(cnt) || 1));
+
+  syncTournamentLevels();
 
   renderTournamentLevelPicker();
 
@@ -1817,9 +1967,23 @@ function renderTournamentLevelPicker() {
 
   document.querySelectorAll("#tournament-level-picker .level-btn").forEach((b) => {
 
-    b.classList.toggle("active", tstate.levels.includes(Number(b.dataset.level)));
+    b.classList.toggle("active", Number(b.dataset.level) === Number(tstate.difficultyLevel));
 
   });
+
+  document.querySelectorAll("#tournament-rounds-picker .level-btn").forEach((b) => {
+
+    b.classList.toggle("active", Number(b.dataset.rounds) === Number(tstate.roundCount));
+
+  });
+
+  const themeSelect = el("tournament-theme-select");
+
+  if (themeSelect && tstate.theme) {
+
+    themeSelect.value = tstate.theme;
+
+  }
 
 }
 
@@ -1840,6 +2004,12 @@ function showScreen(name) {
   // this, so nothing keeps refreshing in the background once you've
 
   // navigated away from it.
+
+  // Strictly block entering any screen unless authenticated
+  if (name !== "identity" && !identity.id) {
+    console.warn("[Auth] Unauthenticated access blocked for screen:", name);
+    name = "identity";
+  }
 
   // Restrict screen-setup (API key configuration) to Dari Admins only
   if (name === "setup" && identity.role !== "admin") {
@@ -1869,18 +2039,9 @@ function showScreen(name) {
   if (el("bottom-nav-setup")) {
     el("bottom-nav-setup").hidden = !isAdmin;
   }
-
-
-
-  // Update bottom navigation bar active state
-
-  document.querySelectorAll(".bottom-nav-item").forEach((btn) => {
-
-    btn.classList.toggle("active", btn.dataset.nav === name);
-
-  });
-
-
+  if (el("nav-vault-link")) {
+    el("nav-vault-link").hidden = !identity.id || name === "identity";
+  }
 
   window.scrollTo(0, 0);
 
@@ -1898,11 +2059,11 @@ function pick(arr) {
 
 
 
-function buildHiddenPrompt(levelArg) {
+function buildHiddenPrompt(levelArg, themeOverride) {
 
   const lvl = levelArg || state.level || 1;
 
-  const themeObj = THEMES[state.theme] || THEMES["cyberpunk"];
+  const themeObj = THEMES[themeOverride || state.theme] || THEMES["cyberpunk"];
 
   const themeSubjects = (themeObj.subjects && themeObj.subjects[lvl]) || (themeObj.subjects && themeObj.subjects[1]);
 
@@ -1930,69 +2091,43 @@ function buildHiddenPrompt(levelArg) {
 
 const HIDDEN_PROMPT_SYSTEM =
 
-  "You write short, vivid prompts for an AI image generator, for a guessing " +
+  "You write clean, crystal-clear prompts for an AI image generator in a 'Picture Mirror' game " +
 
-  "game where a player studies the resulting picture and tries to write a " +
+  "where human players study the generated image and write their own prompt to recreate it.\n\n" +
 
-  "prompt that recreates it. Respond with ONLY the image prompt itself as a " +
+  "CRITICAL RULES FOR REPRODUCIBILITY:\n" +
 
-  "single sentence or two clauses - no quotes, no preamble, no explanation, " +
+  "1. Every visual element MUST be concrete, countable, and unmistakable to a human viewer (specify exact objects, colors, counts, poses, and simple left/center/right placement).\n" +
 
-  "no markdown, no labels like \"Prompt:\".";
+  "2. Use a clean, uncluttered background and clear lighting so nothing gets lost in visual noise.\n" +
+
+  "3. Always end with ONE clearly recognizable art style (e.g., 'clean 3D Pixar-style render', 'crisp flat vector illustration', 'bright studio photograph', 'clean watercolor painting', 'bold retro poster illustration').\n" +
+
+  "4. NEVER include tiny unreadable text/signs, crowds, cluttered megacities, abstract swirls, fog/rain clutter, or vague buzzwords like 'hyper-detailed', '8K', 'volumetric', 'caustics', or 'ethereal'.\n\n" +
+
+  "Respond with ONLY the image prompt itself (1 to 2 clear sentences) — no quotes, no preamble, no labels.";
 
 
 
 const HIDDEN_PROMPT_LEVEL_GUIDANCE = {
 
-  1: "Easy difficulty: describe exactly ONE simple, common object (e.g. a " +
+  1: "Easy difficulty: describe ONE unmistakable central object, animal, or character with a specific color and simple shape, centered on a plain solid or minimal uncluttered background (no extra background props). Use a clean, simple style like a flat vector illustration, clean 3D toy render, or bright studio photograph on a plain backdrop.",
 
-    "piece of fruit, a household item, an animal, a simple shape) rendered " +
+  2: "Medium difficulty: describe ONE main subject with 1 or 2 clear props or companions in a simple, uncluttered setting (clear foreground and clean background, exact colors and placement). End with a distinct, easily nameable art style (e.g., watercolor painting, clean anime illustration, 3D cartoon render, vintage photo, or retro poster).",
 
-    "in a plain, minimal style (a flat icon, a basic cartoon with bold " +
-
-    "outlines, a minimalist line drawing, simple clipart, or a plain " +
-
-    "brightly-lit product photo on a white background). Keep it to one " +
-
-    "short clause for the subject plus one short clause for the style.",
-
-  2: "Medium difficulty: describe ONE clear scene with a bit of detail (a " +
-
-    "specific subject plus its setting, action, or mood) in a distinct art " +
-
-    "style (e.g. watercolor painting, vintage photograph, flat " +
-
-    "illustration, pencil sketch, pop art, pastel illustration, cinematic " +
-
-    "photo, storybook illustration, retro poster, impressionist painting). " +
-
-    "One or two clauses for the subject, plus a style clause.",
-
-  3: "Hard difficulty: describe a complex, multi-element scene with several " +
-
-    "distinct details (multiple subjects or elements, a specific setting, " +
-
-    "lighting, weather, or atmosphere) in an elaborate art style (e.g. " +
-
-    "detailed oil painting with dramatic lighting, hyper-detailed cyberpunk " +
-
-    "digital art, richly textured stop-motion still, hand-painted anime " +
-
-    "background, film-noir photograph, ornate art nouveau illustration). " +
-
-    "Make it rich, specific, and ambitious.",
+  3: "Hard difficulty: describe 3 to 4 distinct, well-separated visual elements with explicit colors, left/center/right or foreground/background positions, clear time of day/lighting, and ONE unmistakable art style (e.g., classical oil painting, Studio Ghibli watercolor, claymation stop-motion, or crisp comic art). Keep the composition clean and 100% describable — challenging because players must spot every detail, never messy or abstract.",
 
 };
 
 
 
-async function generateHiddenPromptAI(level) {
+async function generateHiddenPromptAI(level, themeOverride) {
 
   const guidance = HIDDEN_PROMPT_LEVEL_GUIDANCE[level] || HIDDEN_PROMPT_LEVEL_GUIDANCE[1];
 
-  const themeObj = THEMES[state.theme] || THEMES["cyberpunk"];
+  const themeObj = THEMES[themeOverride || state.theme] || THEMES["cyberpunk"];
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -2000,7 +2135,6 @@ async function generateHiddenPromptAI(level) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -2010,7 +2144,7 @@ async function generateHiddenPromptAI(level) {
 
       max_tokens: 150,
 
-      temperature: 1.1,
+      temperature: 0.85,
 
       messages: [
 
@@ -2020,9 +2154,9 @@ async function generateHiddenPromptAI(level) {
 
           role: "user",
 
-          content: guidance + " Adhere strictly to the theme: '" + themeObj.name +
+          content: guidance + " Fit the theme '" + themeObj.name +
 
-            "'. Write one new image prompt now. Be creative and varied.",
+            "' cleanly. Make sure a participant looking at the generated picture can easily spot and describe every object, color, position, and style in their prompt.",
 
         },
 
@@ -2054,11 +2188,11 @@ async function generateHiddenPromptAI(level) {
 
 
 
-async function getHiddenPrompt(level) {
+async function getHiddenPrompt(level, themeOverride) {
 
   try {
 
-    const aiPrompt = await generateHiddenPromptAI(level);
+    const aiPrompt = await generateHiddenPromptAI(level, themeOverride);
 
     if (aiPrompt) return aiPrompt;
 
@@ -2072,7 +2206,7 @@ async function getHiddenPrompt(level) {
 
   }
 
-  return buildHiddenPrompt(level);
+  return buildHiddenPrompt(level, themeOverride);
 
 }
 
@@ -2132,15 +2266,43 @@ function setMode(mode) {
 
 
 
+let pmModeOrigin = "wings";
+
+function openPictureMirrorMode(origin) {
+
+  pmModeOrigin = origin || "wings";
+
+  const backBtn = el("btn-pm-mode-back");
+
+  if (backBtn) {
+
+    backBtn.innerHTML = pmModeOrigin === "hub" ? "&larr; Back to arcade" : "&larr; Back to Home";
+
+  }
+
+  showScreen("picture-mirror-mode");
+
+}
+
+function openPictureMirrorTournamentHub() {
+
+  setMode("tournament");
+
+  el("tournament-join-error").hidden = true;
+
+  showScreen("tournament-hub");
+
+  startPolling(refreshOpenTournaments, 4000);
+
+}
+
+
+
 function handleStartClick() {
 
   if (state.mode === "tournament") {
 
-    el("tournament-join-error").hidden = true;
-
-    showScreen("tournament-hub");
-
-    startPolling(refreshOpenTournaments, 4000);
+    openPictureMirrorTournamentHub();
 
   } else {
 
@@ -2170,15 +2332,7 @@ function goToCreateTournament() {
 
   tstate.tournamentName = null;
 
-  if (tstate.players.length === 0) {
-
-    addPlayerRow();
-
-    addPlayerRow();
-
-  }
-
-  renderPlayerList();
+  syncTournamentLevels();
 
   renderTournamentLevelPicker();
 
@@ -2681,7 +2835,7 @@ function recordMatchResult(player, game, won, stageLabel, stageRank, score) {
 
     }),
 
-  }).catch(() => {});
+  }).catch(() => { });
 
 }
 
@@ -2707,7 +2861,7 @@ function recordTournamentLevelResult(player, game, level, score) {
 
     body: JSON.stringify({ playerId: player.profileId, game, type: "tournament-level", level, score }),
 
-  }).catch(() => {});
+  }).catch(() => { });
 
 }
 
@@ -2725,7 +2879,7 @@ function recordTournamentWon(player, game) {
 
     body: JSON.stringify({ playerId: player.profileId, game, type: "tournament-won" }),
 
-  }).catch(() => {});
+  }).catch(() => { });
 
 }
 
@@ -2991,37 +3145,37 @@ function buildProfileGameBlock(label, g, gameRankings, playerId) {
 
     `<div class="profile-game-block">` +
 
-      `<div class="profile-game-label">${escapeHtml(label)}</div>` +
+    `<div class="profile-game-label">${escapeHtml(label)}</div>` +
 
-      `<div class="profile-stat-row"><span>Solo rounds played</span><span>${solo.played}</span></div>` +
+    `<div class="profile-stat-row"><span>Solo rounds played</span><span>${solo.played}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Solo best / avg score</span><span>${solo.bestScore} / ${soloAvg}${rankBadge(soloRank)}</span></div>` +
+    `<div class="profile-stat-row"><span>Solo best / avg score</span><span>${solo.bestScore} / ${soloAvg}${rankBadge(soloRank)}</span></div>` +
 
-      (hasAnyLevelData(solo.byLevel)
+    (hasAnyLevelData(solo.byLevel)
 
-        ? `<div class="profile-stat-subheading">Solo &mdash; by level</div>` +
+      ? `<div class="profile-stat-subheading">Solo &mdash; by level</div>` +
 
-          buildLevelRows(solo.byLevel, gameRankings && gameRankings.soloByLevel, playerId)
+      buildLevelRows(solo.byLevel, gameRankings && gameRankings.soloByLevel, playerId)
 
-        : "") +
+      : "") +
 
-      `<div class="profile-stat-row"><span>Tournaments played</span><span>${t.tournamentsPlayed}</span></div>` +
+    `<div class="profile-stat-row"><span>Tournaments played</span><span>${t.tournamentsPlayed}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Tournaments won</span><span>${t.tournamentsWon}</span></div>` +
+    `<div class="profile-stat-row"><span>Tournaments won</span><span>${t.tournamentsWon}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Match record</span><span>${t.matchesWon}-${losses}</span></div>` +
+    `<div class="profile-stat-row"><span>Match record</span><span>${t.matchesWon}-${losses}</span></div>` +
 
-      `<div class="profile-stat-row"><span>Tournament avg match score</span><span>${tournamentAvg}${rankBadge(tournamentRank)}</span></div>` +
+    `<div class="profile-stat-row"><span>Tournament avg match score</span><span>${tournamentAvg}${rankBadge(tournamentRank)}</span></div>` +
 
-      (hasAnyLevelData(t.byLevel)
+    (hasAnyLevelData(t.byLevel)
 
-        ? `<div class="profile-stat-subheading">Tournament &mdash; by level</div>` +
+      ? `<div class="profile-stat-subheading">Tournament &mdash; by level</div>` +
 
-          buildLevelRows(t.byLevel, gameRankings && gameRankings.tournamentByLevel, playerId)
+      buildLevelRows(t.byLevel, gameRankings && gameRankings.tournamentByLevel, playerId)
 
-        : "") +
+      : "") +
 
-      `<div class="profile-stat-row"><span>Best tournament finish</span><span>${escapeHtml(t.bestRoundLabel || "—")}</span></div>` +
+    `<div class="profile-stat-row"><span>Best tournament finish</span><span>${escapeHtml(t.bestRoundLabel || "—")}</span></div>` +
 
     `</div>`
 
@@ -3170,13 +3324,43 @@ async function init() {
 
   // Home Screen — Day 2 Navigation Requirements:
 
-  // Gaming Arcade -> Picture Mirror Setup Screen
+  // Gaming Arcade -> Picture Mirror Mode Selection Screen (Solo vs Tournament)
 
   const btnGamingArcade = el("btn-enter-gaming-arcade") || (el("card-gaming-arcade") && el("card-gaming-arcade").querySelector("button"));
 
   if (btnGamingArcade) {
 
-    btnGamingArcade.addEventListener("click", () => showScreen("picture-mirror-setup"));
+    btnGamingArcade.addEventListener("click", () => openPictureMirrorMode("wings"));
+
+  }
+
+  if (el("btn-pm-mode-back")) {
+
+    el("btn-pm-mode-back").addEventListener("click", () => showScreen(pmModeOrigin || "wings"));
+
+  }
+
+  if (el("btn-pm-mode-solo")) {
+
+    el("btn-pm-mode-solo").addEventListener("click", () => {
+
+      setMode("solo");
+
+      showScreen("picture-mirror-setup");
+
+    });
+
+  }
+
+  if (el("btn-pm-mode-tournament")) {
+
+    el("btn-pm-mode-tournament").addEventListener("click", () => openPictureMirrorTournamentHub());
+
+  }
+
+  if (el("btn-pm-mode-all-games")) {
+
+    el("btn-pm-mode-all-games").addEventListener("click", () => showScreen("hub"));
 
   }
 
@@ -3291,6 +3475,14 @@ async function init() {
 
 
 
+  if (el("btn-hub-tournaments")) {
+
+    el("btn-hub-tournaments").addEventListener("click", () => openPictureMirrorTournamentHub());
+
+  }
+
+
+
   if (el("btn-goto-arcade-hub")) {
 
     el("btn-goto-arcade-hub").addEventListener("click", () => showScreen("hub"));
@@ -3358,9 +3550,6 @@ async function init() {
     });
 
   });
-
-
-
   function updateSetupSummary() {
 
     const themeObj = THEMES[state.theme] || THEMES["cyberpunk"];
@@ -3369,7 +3558,7 @@ async function init() {
 
     if (el("summary-theme-val")) el("summary-theme-val").textContent = themeObj.name;
 
-    
+
 
     const diffLabels = { 1: "Level 1 (Easy)", 2: "Level 2 (Medium)", 3: "Level 3 (Hard)" };
 
@@ -3401,7 +3590,7 @@ async function init() {
 
 
 
-  el("card-prompt-mirror").querySelector("button").addEventListener("click", () => showScreen("picture-mirror-setup"));
+  el("card-prompt-mirror").querySelector("button").addEventListener("click", () => openPictureMirrorMode("hub"));
 
   document.querySelectorAll("[data-back]").forEach((b) => {
 
@@ -3449,17 +3638,41 @@ async function init() {
 
 
 
-  el("btn-add-player").addEventListener("click", () => addPlayerRow());
-
-  el("btn-bulk-add-players").addEventListener("click", bulkAddPlayers);
-
   document.querySelectorAll("#tournament-level-picker .level-btn").forEach((b) => {
 
-    b.addEventListener("click", () => toggleTournamentLevel(Number(b.dataset.level)));
+    b.addEventListener("click", () => setTournamentDifficulty(Number(b.dataset.level)));
 
   });
 
+  document.querySelectorAll("#tournament-rounds-picker .level-btn").forEach((b) => {
+
+    b.addEventListener("click", () => setTournamentRoundCount(Number(b.dataset.rounds)));
+
+  });
+
+  if (el("tournament-theme-select")) {
+
+    el("tournament-theme-select").addEventListener("change", (e) => {
+
+      tstate.theme = e.target.value || "cyberpunk";
+
+    });
+
+  }
+
   el("btn-generate-bracket").addEventListener("click", generateBracket);
+
+  if (el("btn-lobby-join")) {
+    el("btn-lobby-join").addEventListener("click", () => {
+      if (tstate.tournamentId) attemptJoin(tstate.tournamentId);
+    });
+  }
+  if (el("btn-lobby-leave")) {
+    el("btn-lobby-leave").addEventListener("click", leaveLobbyFromPanel);
+  }
+  if (el("btn-lobby-start-tournament")) {
+    el("btn-lobby-start-tournament").addEventListener("click", startTournamentFromLobby);
+  }
 
   el("btn-new-tournament-from-bracket").addEventListener("click", () => {
 
@@ -3468,6 +3681,14 @@ async function init() {
     goToCreateTournament();
 
   });
+
+  if (el("btn-delete-tournament-from-bracket")) {
+    el("btn-delete-tournament-from-bracket").addEventListener("click", () => {
+      if (tstate.tournamentId) {
+        deleteTournamentById(tstate.tournamentId, tstate.tournamentName || tstate.tournamentId, true);
+      }
+    });
+  }
 
   el("btn-submit-match-prompt").addEventListener("click", submitMyPrompt);
 
@@ -3577,7 +3798,7 @@ async function saveApiKey() {
 
     if (!data.ok) throw new Error(data.error || data.detail || "Could not save key");
 
-    state.apiKey = key;
+    state.apiKey = "server-managed";
 
     await resumeIdentityOrPrompt();
 
@@ -3617,23 +3838,22 @@ async function generateImage(prompt) {
 
 
 
-  // Tier 1 & 2: OpenAI GPT Image Models (gpt-image-1-mini -> gpt-image-1.5 -> chatgpt-image-latest)
+  // Tier 1 & 2: OpenAI GPT Image Models via server proxy (/api/ai/images)
   if (state.apiKey) {
-    const openAiModels = [IMAGE_MODEL, "gpt-image-1.5", "chatgpt-image-latest"];
+    const openAiModels = [IMAGE_MODEL, "gpt-image-1.5", "chatgpt-image-latest", "dall-e-3"];
     for (const modelName of openAiModels) {
       try {
-        console.log(`[DaRI Arcade] Generating AI image via OpenAI (${modelName}) for:`, cleanPrompt);
-        const res = await fetch("https://api.openai.com/v1/images/generations", {
+        console.log(`[DaRI Arcade] Generating AI image via OpenAI (${modelName})...`);
+        const res = await fetch("/api/ai/images", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": "Bearer " + state.apiKey,
           },
           body: JSON.stringify({
             model: modelName,
             prompt: cleanPrompt,
             size: IMAGE_SIZE,
-            quality: "low",
+            quality: state.speed === "quality" ? "medium" : "low",
             output_format: "jpeg",
             n: 1,
           }),
@@ -3670,39 +3890,9 @@ async function generateImage(prompt) {
 
 
 
-  // Tier 2.5: Free Generative AI Engine (Pollinations AI) - Tested with 3.5s timeout
-  // Only returns if the image was successfully generated and returned (not 402/rate-limited)
-  try {
-    const seed = Math.floor(Math.random() * 10000000);
-    const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=1024&height=1024&nologo=true&seed=${seed}`;
-    console.log("[DaRI Arcade] Checking Pollinations AI for:", cleanPrompt);
-    const pController = new AbortController();
-    const pTimeout = setTimeout(() => pController.abort(), 3500);
-    const pRes = await fetch(pollinationsUrl, { signal: pController.signal });
-    clearTimeout(pTimeout);
-    if (pRes.ok) {
-      const blob = await pRes.blob();
-      const b64 = await new Promise((resolve) => {
-        const r = new FileReader();
-        r.onloadend = () => resolve(r.result);
-        r.readAsDataURL(blob);
-      });
-      if (b64 && String(b64).startsWith("data:")) {
-        console.log("[DaRI Arcade] Generated AI image via Pollinations AI Engine");
-        return { kind: "b64", value: b64 };
-      }
-    } else {
-      console.warn(`[DaRI Arcade] Pollinations AI returned HTTP ${pRes.status} (rate limited or paywalled). Switching to visual search...`);
-    }
-  } catch (pErr) {
-    console.warn("[DaRI Arcade] Pollinations AI unavailable:", pErr.message || pErr);
-  }
-
-
-
   // Tier 3: Real High-Definition Subject Search (Matches actual prompt topics)
 
-  console.log("[DaRI Arcade] Fetching real image for prompt:", cleanPrompt);
+  console.log("[DaRI Arcade] Fetching fallback subject image...");
 
   try {
 
@@ -4615,11 +4805,10 @@ async function streamScore(origImg, genImg) {
     const origDataUrl = await ensureBase64DataUrl(origImg);
     const genDataUrl = await ensureBase64DataUrl(genImg);
 
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + state.apiKey,
       },
       body: JSON.stringify({
         model: SCORE_MODEL,
@@ -4739,67 +4928,66 @@ async function scoreImagesOnce(origImg, genImg) {
     const genDataUrl = await ensureBase64DataUrl(genImg);
 
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("/api/ai/chat", {
 
-    method: "POST",
+      method: "POST",
 
-    headers: {
+      headers: {
 
-      "Content-Type": "application/json",
+        "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
-    },
+      },
 
-    body: JSON.stringify({
+      body: JSON.stringify({
 
-      model: SCORE_MODEL,
+        model: SCORE_MODEL,
 
-      max_tokens: 300,
+        max_tokens: 300,
 
-      messages: [
+        messages: [
 
-        { role: "system", content: SCORE_SYSTEM_PROMPT },
+          { role: "system", content: SCORE_SYSTEM_PROMPT },
 
-        {
+          {
 
-          role: "user",
+            role: "user",
 
-          content: [
+            content: [
 
-            { type: "text", text: "Image 1 is the ORIGINAL. Image 2 is the RECREATION, generated from the player's guessed prompt. Compare them." },
+              { type: "text", text: "Image 1 is the ORIGINAL. Image 2 is the RECREATION, generated from the player's guessed prompt. Compare them." },
 
-            { type: "image_url", image_url: { url: origDataUrl } },
+              { type: "image_url", image_url: { url: origDataUrl } },
 
-            { type: "image_url", image_url: { url: genDataUrl } },
+              { type: "image_url", image_url: { url: genDataUrl } },
 
-          ],
+            ],
 
-        },
+          },
 
-      ],
+        ],
 
-    }),
+      }),
 
-  });
+    });
 
-  if (!res.ok) {
+    if (!res.ok) {
 
-    const errBody = await res.json().catch(() => ({}));
+      const errBody = await res.json().catch(() => ({}));
 
-    throw new Error((errBody.error && errBody.error.message) || `OpenAI scoring request failed (${res.status})`);
+      throw new Error((errBody.error && errBody.error.message) || `OpenAI scoring request failed (${res.status})`);
 
-  }
+    }
 
-  const data = await res.json();
+    const data = await res.json();
 
-  const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+    const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
 
-  const match = content.match(/^\s*(\d{1,3})/);
+    const match = content.match(/^\s*(\d{1,3})/);
 
-  const score = match ? Math.max(0, Math.min(100, parseInt(match[1], 10))) : 0;
+    const score = match ? Math.max(0, Math.min(100, parseInt(match[1], 10))) : 0;
 
-  const feedback = content.replace(/^\s*\d{1,3}\s*\n+/, "").trim() || content.trim();
+    const feedback = content.replace(/^\s*\d{1,3}\s*\n+/, "").trim() || content.trim();
 
     return { score, feedback };
   } catch (err) {
@@ -4851,11 +5039,10 @@ async function generateIdealPrompt(img) {
 
   try {
     const dataUrl = await ensureBase64DataUrl(img);
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + state.apiKey,
       },
       body: JSON.stringify({
         model: SCORE_MODEL,
@@ -4884,94 +5071,6 @@ async function generateIdealPrompt(img) {
 
   return state.hiddenPrompt || "A detailed visual representation matching the original scene.";
 }
-
-function addPlayerRow(name) {
-
-  if (tstate.players.length >= 64) return;
-
-  tstate.players.push({ id: tstate.nextPlayerId++, name: name || "" });
-
-  renderPlayerList();
-
-}
-
-
-
-function bulkAddPlayers() {
-
-  const raw = el("bulk-player-names").value;
-
-  const names = raw.split("\n").map((s) => s.trim()).filter(Boolean);
-
-  if (!names.length) return;
-
-  names.forEach((name) => addPlayerRow(name));
-
-  el("bulk-player-names").value = "";
-
-}
-
-
-
-function removePlayerRow(id) {
-
-  if (tstate.players.length <= 2) return;
-
-  tstate.players = tstate.players.filter((p) => p.id !== id);
-
-  renderPlayerList();
-
-}
-
-
-
-function renderPlayerList() {
-
-  const wrap = el("tournament-player-list");
-
-  wrap.innerHTML = "";
-
-  tstate.players.forEach((p, i) => {
-
-    const row = document.createElement("div");
-
-    row.className = "player-row";
-
-    row.innerHTML =
-
-      `<input type="text" data-player-id="${p.id}" list="player-name-list" placeholder="Player ${i + 1} name" value="${escapeHtml(p.name)}" autocomplete="off">` +
-
-      `<button type="button" class="remove-player-btn" data-remove-id="${p.id}" title="Remove player">&times;</button>`;
-
-    wrap.appendChild(row);
-
-  });
-
-  wrap.querySelectorAll("input[data-player-id]").forEach((input) => {
-
-    input.addEventListener("input", () => {
-
-      const id = Number(input.dataset.playerId);
-
-      const player = tstate.players.find((p) => p.id === id);
-
-      if (player) player.name = input.value;
-
-    });
-
-  });
-
-  wrap.querySelectorAll("[data-remove-id]").forEach((btn) => {
-
-    btn.disabled = tstate.players.length <= 2;
-
-    btn.addEventListener("click", () => removePlayerRow(Number(btn.dataset.removeId)));
-
-  });
-
-}
-
-
 
 // --- Bracket generation -------------------------------------------------
 
@@ -5039,139 +5138,35 @@ async function generateBracket() {
 
   errEl.hidden = true;
 
-  const names = tstate.players.map((p) => (p.name || "").trim());
+  syncTournamentLevels();
 
-  if (tstate.players.length < 2 || names.some((n) => !n)) {
+  const themeSelect = el("tournament-theme-select");
 
-    errEl.textContent = "Give every player a name (at least 2 players).";
+  if (themeSelect && themeSelect.value) {
 
-    errEl.hidden = false;
-
-    return;
+    tstate.theme = themeSelect.value;
 
   }
-
-  tstate.players.forEach((p, i) => { p.name = names[i]; });
-
-
-
-  await resolveTournamentPlayers(tstate.players);
-
-  const unresolved = tstate.players.filter((p) => !p.profileId);
-
-  if (unresolved.length > 0) {
-
-    errEl.textContent = `Player "${unresolved[0].name}" has not signed in with Google yet. Every entrant must sign in with Google first.`;
-
-    errEl.hidden = false;
-
-    return;
-
-  }
-
-  const dupe = findDuplicateProfilePlayers(tstate.players);
-
-  if (dupe) {
-
-    errEl.textContent = `"${dupe[0].name}" and "${dupe[1].name}" are the same player profile (ID ${dupe[0].profileId}). Give each player a distinct name or ID before starting.`;
-
-    errEl.hidden = false;
-
-    return;
-
-  }
-
-  await postTournamentStartEvents(tstate.players, GAME_PROMPT_MIRROR);
-
-
-
-  const shuffled = shuffle(tstate.players);
-
-  const n = shuffled.length;
-
-  const size = nextPowerOfTwo(n);
-
-  const byes = size - n;
-
-
-
-  // Round 1 slots: `byes` bye-slots (one player, auto-advances) and the
-
-  // rest are real 2-player matches, all placed in random order so byes
-
-  // aren't clustered.
-
-  const byePlayers = shuffled.slice(0, byes);
-
-  const matchPlayers = shuffled.slice(byes);
-
-  const slotDescriptors = byePlayers.map((p) => ({ players: [p, null] }));
-
-  for (let i = 0; i < matchPlayers.length; i += 2) {
-
-    slotDescriptors.push({ players: [matchPlayers[i], matchPlayers[i + 1]] });
-
-  }
-
-  const orderedSlots = shuffle(slotDescriptors);
-
-  const round1 = orderedSlots.map((slot, idx) => makeMatch(0, idx, slot.players[0], slot.players[1]));
-
-
-
-  const rounds = [round1];
-
-  let prevCount = round1.length;
-
-  let r = 1;
-
-  while (prevCount > 1) {
-
-    const count = prevCount / 2;
-
-    const round = [];
-
-    for (let i = 0; i < count; i++) round.push(makeMatch(r, i, null, null));
-
-    rounds.push(round);
-
-    prevCount = count;
-
-    r++;
-
-  }
-
-
-
-  tstate.bracket = rounds;
-
-
-
-  // Auto-resolve byes and propagate them forward immediately.
-
-  round1.forEach((m) => {
-
-    if (m.status === "bye") resolveByeMatch(m);
-
-  });
-
-
 
   const name = (el("input-tournament-name").value || "").trim() ||
 
-    `${tstate.players[0].name}'s tournament`;
-
-
-
-  errEl.hidden = true;
+    `${identity.name || "Host"}'s tournament`;
 
   try {
 
-    const tournament = await createTournamentOnServer(name, tstate.levels, tstate.players, tstate.bracket);
+    const tournament = await createTournamentOnServer(name, tstate.levels, [], [], tstate.theme);
 
     tstate.tournamentId = tournament.id;
 
     tstate.tournamentName = tournament.name;
+
+    tstate.watchingLobby = true;
+
+    showScreen("tournament-bracket");
+
+    renderBracket(tournament);
+
+    startPolling(refreshBracketFromServer, 2000);
 
   } catch (e) {
 
@@ -5179,33 +5174,15 @@ async function generateBracket() {
 
     errEl.hidden = false;
 
-    return;
-
   }
-
-
-
-  showScreen("tournament-bracket");
-
-  startPolling(refreshBracketFromServer, 3000);
 
 }
 
 
 
-// Posts the locally-computed fixture (seeding/byes/round structure - all
+// Posts a new tournament (or lobby when bracket is empty) to the server.
 
-// generated above, exactly as before) to the server so it becomes a named,
-
-// joinable tournament other players' own devices can see and play. Player
-
-// identity is each player's persistent profile id (the same short code
-
-// used everywhere else in the app), since that's what a player types in to
-
-// join their match from their own device.
-
-async function createTournamentOnServer(name, levels, players, bracket) {
+async function createTournamentOnServer(name, levels, players, bracket, theme) {
 
   const body = {
 
@@ -5216,6 +5193,8 @@ async function createTournamentOnServer(name, levels, players, bracket) {
     organizerId: identity.id,
 
     levels,
+
+    theme: theme || tstate.theme || "cyberpunk",
 
     players: players.map((p) => ({ id: p.profileId, name: p.name })),
 
@@ -5247,7 +5226,7 @@ async function createTournamentOnServer(name, levels, players, bracket) {
 
   const data = await res.json();
 
-  if (!data.ok) throw new Error(data.error || "Could not create the tournament.");
+  if (!data.ok) throw new Error(data.error || data.detail || "Could not create the tournament.");
 
   return data.tournament;
 
@@ -5357,7 +5336,7 @@ function renderBracketSlot(m, which) {
 
   const player = which === "A" ? m.playerA : m.playerB;
 
-  if (m.status === "bye" && which === "B") {
+  if ((m.status === "bye" || (!m.playerB && m.status === "done")) && which === "B") {
 
     return `<div class="bracket-slot bye-slot">BYE</div>`;
 
@@ -5401,7 +5380,28 @@ async function refreshBracketFromServer() {
 
   if (!data.ok) return;
 
-  renderBracket(data.tournament);
+  const tournament = data.tournament;
+
+  if (tstate.watchingLobby && tournament.status !== "lobby") {
+
+    tstate.watchingLobby = false;
+
+    renderBracket(tournament);
+
+    const amJoined = !!identity.id && Array.isArray(tournament.players) &&
+      tournament.players.some((p) => (p.id || "").toLowerCase() === identity.id.toLowerCase());
+
+    if (amJoined) {
+
+      await attemptJoin(tournament.id);
+
+    }
+
+    return;
+
+  }
+
+  renderBracket(tournament);
 
 }
 
@@ -5413,13 +5413,154 @@ function renderBracket(tournament) {
 
   el("tournament-fixture-id").textContent = tournament.id;
 
-
+  const lobbyPanel = el("tournament-lobby-panel");
 
   const wrap = el("bracket-view");
 
+  const banner = el("bracket-champion-banner");
+
+  const byeBanner = el("bracket-bye-banner");
+
+  const lvls = Array.isArray(tournament.levels) && tournament.levels.length ? tournament.levels : [1];
+
+  const mainLvl = lvls[0] || 1;
+
+  const lvlInfo = LEVELS[mainLvl] || LEVELS[1];
+
+  const themeObj = THEMES[tournament.theme || "cyberpunk"] || THEMES["cyberpunk"];
+
+  if (tournament.status === "lobby") {
+
+    tstate.watchingLobby = true;
+
+    if (lobbyPanel) lobbyPanel.hidden = false;
+
+    if (wrap) wrap.hidden = true;
+
+    if (banner) banner.hidden = true;
+
+    if (byeBanner) byeBanner.hidden = true;
+
+    if (el("lobby-config-summary")) {
+
+      el("lobby-config-summary").textContent =
+        `${lvlInfo.label} · ${lvls.length} round${lvls.length === 1 ? "" : "s"} per match · Theme: ${themeObj.name}`;
+
+    }
+
+    if (el("lobby-action-error")) el("lobby-action-error").hidden = true;
+
+    const players = Array.isArray(tournament.players) ? tournament.players : [];
+
+    if (el("lobby-player-count")) el("lobby-player-count").textContent = String(players.length);
+
+    const chipsWrap = el("lobby-player-chips");
+
+    if (chipsWrap) {
+
+      chipsWrap.innerHTML = "";
+
+      if (players.length === 0) {
+
+        chipsWrap.innerHTML = `<span class="hint">No players have joined yet.</span>`;
+
+      } else {
+
+        players.forEach((p) => {
+
+          const chip = document.createElement("span");
+
+          const isMe = !!identity.id && (p.id || "").toLowerCase() === identity.id.toLowerCase();
+
+          chip.className = "player-status-chip" + (isMe ? " done" : " current");
+
+          chip.textContent = p.name + (isMe ? " (you)" : "");
+
+          chipsWrap.appendChild(chip);
+
+        });
+
+      }
+
+    }
+
+    const isInLobby = !!identity.id && players.some((p) => (p.id || "").toLowerCase() === identity.id.toLowerCase());
+
+    const isAdmin = identity.role === "admin";
+
+    if (el("btn-lobby-join")) el("btn-lobby-join").hidden = isInLobby || !identity.id;
+
+    if (el("btn-lobby-leave")) el("btn-lobby-leave").hidden = !isInLobby;
+
+    if (el("lobby-participant-wait-note")) el("lobby-participant-wait-note").hidden = !isInLobby || isAdmin;
+
+    const startBtn = el("btn-lobby-start-tournament");
+
+    if (startBtn) {
+
+      startBtn.hidden = !isAdmin;
+
+      startBtn.disabled = players.length < 2;
+
+      startBtn.textContent = players.length < 2
+
+        ? "Waiting for at least 2 players..."
+
+        : `Start Tournament (${players.length} players) →`;
+
+    }
+
+    return;
+
+  }
+
+  tstate.watchingLobby = false;
+
+  if (lobbyPanel) lobbyPanel.hidden = true;
+
+  if (wrap) wrap.hidden = false;
+
+  if (byeBanner) {
+
+    let waitingOnNextRound = false;
+
+    if (identity.id && tournament.status !== "completed") {
+
+      const myIdLower = identity.id.toLowerCase();
+
+      (tournament.bracket || []).forEach((rnd) => {
+
+        rnd.forEach((m) => {
+
+          const isA = m.playerA && (m.playerA.id || "").toLowerCase() === myIdLower;
+
+          const isB = m.playerB && (m.playerB.id || "").toLowerCase() === myIdLower;
+
+          if ((isA || isB) && (m.status === "pending" || !m.playerA || !m.playerB)) {
+
+            waitingOnNextRound = true;
+
+          }
+
+        });
+
+      });
+
+    }
+
+    byeBanner.hidden = !waitingOnNextRound;
+
+    if (waitingOnNextRound) {
+
+      byeBanner.textContent = "You advanced to the next round! Waiting for your next opponent to finish their match — this screen refreshes automatically.";
+
+    }
+
+  }
+
   wrap.innerHTML = "";
 
-  tournament.bracket.forEach((round) => {
+  (tournament.bracket || []).forEach((round) => {
 
     const col = document.createElement("div");
 
@@ -5445,11 +5586,11 @@ function renderBracket(tournament) {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "active" ? "In progress"
+          : m.status === "active" ? "In progress"
 
-        : m.status === "ready" ? "Ready to play"
+            : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+              : "Waiting";
 
       card.innerHTML =
 
@@ -5467,13 +5608,29 @@ function renderBracket(tournament) {
 
 
 
-  const banner = el("bracket-champion-banner");
+  let champName = tournament.championName || (tournament.champion && tournament.champion.name) || "";
 
-  if (tournament.championId) {
+  if (!champName && tournament.championId && tournament.players) {
+
+    if (Array.isArray(tournament.players)) {
+
+      const found = tournament.players.find((p) => p.id === tournament.championId);
+
+      champName = found ? found.name : "";
+
+    } else if (tournament.players[tournament.championId]) {
+
+      champName = tournament.players[tournament.championId].name || "";
+
+    }
+
+  }
+
+  if (tournament.championId || tournament.champion) {
 
     banner.hidden = false;
 
-    banner.textContent = `Champion: ${(tournament.players[tournament.championId] || {}).name || "?"}`;
+    banner.textContent = `Champion: ${champName || "?"}`;
 
   } else {
 
@@ -5486,6 +5643,143 @@ function renderBracket(tournament) {
 
 
 // --- Tournament hub: create or join ------------------------------------
+
+
+
+async function leaveLobbyFromPanel() {
+
+  if (!tstate.tournamentId || !identity.id) return;
+
+  const errEl = el("lobby-action-error");
+
+  if (errEl) errEl.hidden = true;
+
+  try {
+
+    const res = await fetch(`/api/tournaments/${tstate.tournamentId}/leave`, {
+
+      method: "POST",
+
+      headers: { "Content-Type": "application/json" },
+
+      body: JSON.stringify({ playerId: identity.id }),
+
+    });
+
+    const data = await res.json();
+
+    if (data.ok && data.tournament) {
+
+      renderBracket(data.tournament);
+
+    } else if (errEl) {
+
+      errEl.textContent = data.error || data.detail || "Could not leave lobby.";
+
+      errEl.hidden = false;
+
+    }
+
+  } catch (e) {
+
+    if (errEl) {
+
+      errEl.textContent = "Couldn't reach the server.";
+
+      errEl.hidden = false;
+
+    }
+
+  }
+
+}
+
+async function startTournamentFromLobby() {
+
+  if (!tstate.tournamentId || !identity.id) return;
+
+  const errEl = el("lobby-action-error");
+
+  if (errEl) errEl.hidden = true;
+
+  const startBtn = el("btn-lobby-start-tournament");
+
+  if (startBtn) startBtn.disabled = true;
+
+  try {
+
+    const res = await fetch(`/api/tournaments/${tstate.tournamentId}/start`, {
+
+      method: "POST",
+
+      headers: { "Content-Type": "application/json" },
+
+      body: JSON.stringify({ adminPlayerId: identity.id }),
+
+    });
+
+    const data = await res.json();
+
+    if (!data.ok) {
+
+      if (errEl) {
+
+        errEl.textContent = data.error || data.detail || "Could not start tournament.";
+
+        errEl.hidden = false;
+
+      }
+
+      if (startBtn) startBtn.disabled = false;
+
+      return;
+
+    }
+
+    const tournament = data.tournament;
+
+    tstate.watchingLobby = false;
+
+    const amJoined = Array.isArray(tournament.players) &&
+      tournament.players.some((p) => (p.id || "").toLowerCase() === identity.id.toLowerCase());
+
+    if (amJoined) {
+
+      await attemptJoin(tournament.id);
+
+    } else {
+
+      renderBracket(tournament);
+
+    }
+
+  } catch (e) {
+
+    if (errEl) {
+
+      errEl.textContent = "Couldn't reach the server.";
+
+      errEl.hidden = false;
+
+    }
+
+    if (startBtn) startBtn.disabled = false;
+
+  }
+
+}
+
+function viewTournamentBracket(tournamentId) {
+
+  tstate.tournamentId = tournamentId;
+
+  tstate.watchingLobby = false;
+
+  showScreen("tournament-bracket");
+
+  startPolling(refreshBracketFromServer, 2500);
+
+}
 
 
 
@@ -5519,25 +5813,133 @@ async function refreshOpenTournaments() {
 
     row.className = "tournament-open-row";
 
-    const statusText = t.status === "done"
+    const isLobby = t.status === "lobby";
 
-      ? `Finished${t.championName ? " — champion: " + t.championName : ""}`
+    const isDone = t.status === "done" || t.status === "completed";
 
-      : `${t.roundLabel}${t.readyCount ? ` — ${t.readyCount} match${t.readyCount === 1 ? "" : "es"} ready` : ""}`;
+    const champName = t.championName || (t.champion && t.champion.name) || "";
+
+    const playerCount = t.playerCount != null ? t.playerCount : (Array.isArray(t.players) ? t.players.length : 0);
+
+    const statusText = isLobby
+
+      ? "Lobby — open to join"
+
+      : isDone
+
+        ? `Finished${champName ? " — champion: " + champName : ""}`
+
+        : `${t.roundLabel || "Active"}${t.readyCount ? ` — ${t.readyCount} match${t.readyCount === 1 ? "" : "es"} ready` : ""}`;
+
+    const countLabel = isLobby
+
+      ? `${playerCount} player${playerCount === 1 ? "" : "s"} in lobby`
+
+      : `${playerCount} players`;
+
+    const lvls = Array.isArray(t.levels) && t.levels.length ? t.levels : [1];
+
+    const lvlNum = lvls[0] || 1;
+
+    const lvlTag = `Level ${lvlNum} · ${lvls.length} round${lvls.length === 1 ? "" : "s"}`;
+
+    const isAdmin = identity.role === "admin";
 
     row.innerHTML =
 
       `<div class="tor-main"><div class="tor-name">${escapeHtml(t.name)}</div>` +
 
-      `<div class="tor-meta">${t.playerCount} players &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
+      `<div class="tor-meta">${lvlTag} &middot; ${countLabel} &middot; ${escapeHtml(statusText)} &middot; ID ${t.id}</div></div>` +
 
-      `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>`;
+      `<div style="display:flex;gap:8px;flex-shrink:0;">` +
+
+      `<button type="button" class="btn-secondary tor-bracket-btn" data-tid="${t.id}">${isLobby ? "Lobby" : "Bracket"}</button>` +
+
+      `<button type="button" class="btn-secondary tor-join-btn" data-tid="${t.id}">Join</button>` +
+
+      (isAdmin ? `<button type="button" class="btn-secondary tor-delete-btn" data-tid="${t.id}" style="color:#ff7b72;border-color:rgba(255,123,114,0.35);">Delete</button>` : "") +
+
+      `</div>`;
+
+    row.querySelector(".tor-bracket-btn").addEventListener("click", () => viewTournamentBracket(t.id));
 
     row.querySelector(".tor-join-btn").addEventListener("click", () => attemptJoin(t.id));
+
+    const delBtn = row.querySelector(".tor-delete-btn");
+
+    if (delBtn) delBtn.addEventListener("click", () => deleteTournamentById(t.id, t.name, false));
 
     list.appendChild(row);
 
   });
+
+}
+
+
+
+async function deleteTournamentById(tournamentId, tournamentName, fromBracketScreen) {
+
+  if (identity.role !== "admin" || !identity.id) {
+
+    alert("Permission denied: Only Dari Admins can delete tournaments.");
+
+    return;
+
+  }
+
+  const label = tournamentName ? `"${tournamentName}" (${tournamentId})` : tournamentId;
+
+  if (!confirm(`Delete tournament ${label}? This cannot be undone.`)) {
+
+    return;
+
+  }
+
+  try {
+
+    const res = await fetch(`/api/tournaments/${tournamentId}/delete`, {
+
+      method: "POST",
+
+      headers: { "Content-Type": "application/json" },
+
+      body: JSON.stringify({ adminPlayerId: identity.id }),
+
+    });
+
+    const data = await res.json();
+
+    if (!data.ok) {
+
+      alert(data.error || data.detail || "Could not delete tournament.");
+
+      return;
+
+    }
+
+    if (fromBracketScreen) {
+
+      stopPolling();
+
+      tstate.tournamentId = null;
+
+      tstate.tournamentName = null;
+
+      tstate.watchingLobby = false;
+
+      openPictureMirrorTournamentHub();
+
+    } else {
+
+      refreshOpenTournaments();
+
+    }
+
+  } catch (e) {
+
+    alert("Couldn't reach the server to delete the tournament.");
+
+  }
 
 }
 
@@ -5573,7 +5975,7 @@ async function attemptJoin(tournamentId) {
 
       headers: { "Content-Type": "application/json" },
 
-      body: JSON.stringify({ playerId: identity.id }),
+      body: JSON.stringify({ playerId: identity.id, playerName: identity.name }),
 
     });
 
@@ -5591,9 +5993,27 @@ async function attemptJoin(tournamentId) {
 
   if (!data.ok) {
 
-    errEl.textContent = data.error || "Couldn't join that tournament.";
+    errEl.textContent = data.error || data.detail || "Couldn't join that tournament.";
 
     errEl.hidden = false;
+
+    return;
+
+  }
+
+  if (data.state === "lobby") {
+
+    tstate.tournamentId = tournamentId;
+
+    tstate.tournamentName = data.tournamentName;
+
+    tstate.watchingLobby = true;
+
+    showScreen("tournament-bracket");
+
+    if (data.tournament) renderBracket(data.tournament);
+
+    startPolling(refreshBracketFromServer, 2500);
 
     return;
 
@@ -5646,6 +6066,12 @@ async function attemptJoin(tournamentId) {
   tstate.myRole = data.role;
 
   tstate.matchLevels = data.levels;
+
+  tstate.matchTheme = data.theme || "cyberpunk";
+
+  tstate.waitingRoleASubIdx = -1;
+
+  tstate.waitingRoleASince = 0;
 
   tstate.startingSubround = false;
 
@@ -5711,13 +6137,23 @@ function enterMatchScreen(match) {
 
   const opp = opponentOf(match);
 
-  const levelLabel = (tstate.matchLevels || [1]).map((n) => `Level ${n}`).join(", ");
+  const lvls = tstate.matchLevels || [1];
+
+  const allSameLevel = lvls.every((n) => n === lvls[0]);
+
+  const lvlInfo = LEVELS[lvls[0]] || LEVELS[1];
+
+  const levelLabel = allSameLevel
+
+    ? lvlInfo.label
+
+    : lvls.map((n) => `Level ${n}`).join(", ");
 
   el("match-round-name").textContent = tstate.tournamentName;
 
   el("match-players-label").textContent =
 
-    `You (${meIn(match).name}) vs ${opp ? opp.name : "?"} — best of ${(tstate.matchLevels || [1]).length} (${levelLabel}). Higher cumulative score advances.`;
+    `You (${meIn(match).name}) vs ${opp ? opp.name : "?"} — ${lvls.length} round${lvls.length === 1 ? "" : "s"} (${levelLabel}). Higher cumulative score advances.`;
 
   showScreen("tournament-match");
 
@@ -5756,6 +6192,8 @@ async function pollMatch() {
   if (!data.ok) return;
 
   tstate.matchLevels = data.levels;
+
+  if (data.theme) tstate.matchTheme = data.theme;
 
   renderMatchFromServer(data.match);
 
@@ -6271,11 +6709,36 @@ async function driveAutoStart(match) {
 
 
 
+  // Avoid duplicate image generation: Player A starts immediately, Player B waits 3s as fallback
+  if (tstate.myRole === "b") {
+    if (tstate.waitingRoleASubIdx !== nextIndex) {
+      tstate.waitingRoleASubIdx = nextIndex;
+      tstate.waitingRoleASince = Date.now();
+      return;
+    }
+    if (Date.now() - tstate.waitingRoleASince < 3000) {
+      return;
+    }
+  }
+
   tstate.startingSubround = true;
 
   try {
 
-    const hiddenPrompt = await getHiddenPrompt(nextLevel);
+    if (!state.apiKey) {
+      try {
+        const keyRes = await fetch("/api/key");
+        const keyData = await keyRes.json();
+        if (keyData.has_key) {
+          state.apiKey = keyData.api_key || "server-managed";
+        }
+      } catch (e) {}
+    }
+    if (!state.apiKey) {
+      throw new Error("OpenAI API key is not configured. Ask a Dari Admin to set it in Settings.");
+    }
+
+    const hiddenPrompt = await getHiddenPrompt(nextLevel, tstate.matchTheme || "cyberpunk");
 
     const originalImage = await generateImage(hiddenPrompt);
 
@@ -6301,9 +6764,10 @@ async function driveAutoStart(match) {
 
   } catch (e) {
 
-    // Quietly retry on the next poll tick - this isn't a direct user
-
-    // action, so there's no button to show an error next to.
+    if (el("match-error")) {
+      el("match-error").textContent = errorHint(e.message);
+      el("match-error").hidden = false;
+    }
 
   } finally {
 
@@ -6809,7 +7273,7 @@ async function generateEmojiRoundAI(level) {
 
   const guidance = EMOJI_ROUND_LEVEL_GUIDANCE[level] || EMOJI_ROUND_LEVEL_GUIDANCE[1];
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -6817,7 +7281,6 @@ async function generateEmojiRoundAI(level) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -6939,7 +7402,7 @@ function parseEmojiAiGuessResponse(text) {
 
 async function generateEmojiAiGuess(emoji, category) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -6947,7 +7410,6 @@ async function generateEmojiAiGuess(emoji, category) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -7129,7 +7591,7 @@ function handleEmojiStartClick() {
 
 async function translateFallbackPhraseToEmoji(phrase) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -7137,7 +7599,6 @@ async function translateFallbackPhraseToEmoji(phrase) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -7985,9 +8446,9 @@ function renderEmojiBracket() {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "ready" ? "Ready to play"
+          : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+            : "Waiting";
 
       card.innerHTML =
 
@@ -9155,7 +9616,7 @@ function handleCodeStartClick() {
 
 async function generateCode(promptText) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -9163,7 +9624,6 @@ async function generateCode(promptText) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -9241,7 +9701,7 @@ const CODE_REVERSE_PROMPT_SYSTEM =
 
 async function generateIdealCodePrompt(code) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -9249,7 +9709,6 @@ async function generateIdealCodePrompt(code) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -9731,7 +10190,7 @@ function setCodeScore(score) {
 
 async function streamCodeScore(origCode, genCode) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -9739,7 +10198,6 @@ async function streamCodeScore(origCode, genCode) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -9915,7 +10373,7 @@ async function streamCodeScore(origCode, genCode) {
 
 async function scoreCodeOnce(origCode, genCode) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -9923,7 +10381,6 @@ async function scoreCodeOnce(origCode, genCode) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -10355,9 +10812,9 @@ function renderCodeBracket() {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "ready" ? "Ready to play"
+          : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+            : "Waiting";
 
       card.innerHTML =
 
@@ -11689,7 +12146,7 @@ async function generateRepairTicketAI(level) {
 
   const archetype = REPAIR_ARCHETYPES[level] || REPAIR_ARCHETYPES[1];
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -11697,7 +12154,6 @@ async function generateRepairTicketAI(level) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -11815,7 +12271,7 @@ function parseRepairJson(raw) {
 
 async function generateExtraction(promptText, message) {
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -11823,7 +12279,6 @@ async function generateExtraction(promptText, message) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -11905,7 +12360,7 @@ async function generateIdealRepairPrompt(ticket) {
 
     "Rewrite the prompt so it satisfies every requirement.";
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetch("/api/ai/chat", {
 
     method: "POST",
 
@@ -11913,7 +12368,6 @@ async function generateIdealRepairPrompt(ticket) {
 
       "Content-Type": "application/json",
 
-      "Authorization": "Bearer " + state.apiKey,
 
     },
 
@@ -12049,7 +12503,7 @@ function renderRepairResults(containerEl, attempt) {
 
     ? `<div class="repair-score-line">Solved on attempt ${attempt.attemptNumber} &mdash; ` +
 
-      `<span class="repair-repaired-tag">${attempt.tierScore} points!</span></div>`
+    `<span class="repair-repaired-tag">${attempt.tierScore} points!</span></div>`
 
     : `<div class="repair-score-line">Not solved yet.${attempt.attemptNumber < 3 ? " Edit the prompt and try again." : " Out of attempts &mdash; this ticket scores 0."}</div>`;
 
@@ -12847,9 +13301,9 @@ function renderRepairBracket() {
 
         : m.status === "bye" ? "Bye"
 
-        : m.status === "ready" ? "Ready to play"
+          : m.status === "ready" ? "Ready to play"
 
-        : "Waiting";
+            : "Waiting";
 
       card.innerHTML =
 
