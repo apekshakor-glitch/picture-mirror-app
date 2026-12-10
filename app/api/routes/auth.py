@@ -1,6 +1,7 @@
 """FastAPI Router for Verified Google OAuth Authentication, Sessions, and Admin Key Management."""
 
 from datetime import datetime, timezone
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -27,6 +28,7 @@ from app.core.security import (
 from app.db.session import get_db
 from app.models.player import Player
 from app.services.auth_service import (
+    auto_link_verified_gmail_participant,
     clear_api_key,
     consume_google_link_code,
     create_google_link_code,
@@ -41,6 +43,7 @@ from app.services.auth_service import (
 )
 from app.services.tournament_stats import get_all_tournament_stats
 
+audit_logger = logging.getLogger("dariai_picture_mirror.auth.audit")
 router = APIRouter(prefix="/api", tags=["Authentication & Admin Keys"])
 
 
@@ -115,6 +118,8 @@ def _complete_verified_login(
     player.last_active_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(player)
+    # Ensure solo game_stats relationship is populated cleanly before serializing player.to_dict()
+    _ = getattr(player, "game_stats", None)
 
     issue_session_cookies(response, player, settings)
     all_tstats = get_all_tournament_stats(db)
@@ -140,7 +145,8 @@ def google_auth(
     - Requires a Google-authoritative email domain unless a real email provider is configured.
     - Looks up existing users strictly by verified Google subject (sub).
     - Automatically creates a new verified 'participant' profile for brand-new Google users.
-    - Does NOT auto-link pre-existing unlinked/legacy accounts solely by matching email.
+    - Allows atomic one-time auto-linking ONLY for active, low-risk, unverified consumer Gmail participants.
+    - Requires explicit one-time Vault admin recovery for admins, Workspace accounts, internal domains, or API-key holders.
     """
     expected_client_id = settings.get_google_client_id()
     idinfo = verify_google_id_token(payload.credential, expected_client_id)
@@ -169,7 +175,7 @@ def google_auth(
             is_new=False,
         )
 
-    # 2. Prevent automatic account linking or takeover by email collision
+    # 2. Prevent unsafe email-only takeover while allowing verified consumer Gmail auto-link for eligible participants
     existing_by_email = get_player_by_email(db, clean_email)
     if existing_by_email:
         if has_verified_google_sub(existing_by_email.google_id) and existing_by_email.google_id != sub:
@@ -179,6 +185,48 @@ def google_auth(
             )
         if existing_by_email.is_active is False:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
+
+        consume_google_token_jti(idinfo, db, check_only=True)
+        link_status, linked_player, link_reason = auto_link_verified_gmail_participant(
+            db=db,
+            player_id=existing_by_email.id,
+            sub=sub,
+            idinfo=idinfo,
+            device_token=payload.deviceToken,
+        )
+        if link_status in ("linked", "already_linked_same_sub") and linked_player is not None:
+            if link_status == "already_linked_same_sub":
+                consume_google_token_jti(idinfo, db)
+            result = _complete_verified_login(
+                response=response,
+                player=linked_player,
+                db=db,
+                settings=settings,
+                token_picture=token_picture,
+                token_name=token_name,
+                clean_email=clean_email,
+                device_token=payload.deviceToken,
+                is_new=False,
+            )
+            result["autoLinked"] = link_status == "linked"
+            return result
+        if link_status == "conflict_different_sub":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This email is already linked to a different Google account.",
+            )
+        if link_status == "disabled":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
+
+        target = linked_player or existing_by_email
+        domain = clean_email.rsplit("@", 1)[1] if "@" in clean_email else ""
+        audit_logger.info(
+            "AUTO_LINK_BLOCKED_RECOVERY_REQUIRED player_id=%s role=%s domain=%s reason=%s",
+            target.id,
+            target.role,
+            domain,
+            link_reason,
+        )
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
             content={
@@ -187,10 +235,11 @@ def google_auth(
                     "Enter a one-time recovery code from an administrator once to link your account."
                 ),
                 "recoveryRequired": True,
-                "legacyAccount": is_legacy_simulated_google_id(existing_by_email.google_id),
-                "isPrivileged": existing_by_email.role == "admin",
+                "legacyAccount": is_legacy_simulated_google_id(target.google_id),
+                "isPrivileged": target.role == "admin",
+                "recoveryReason": link_reason,
                 "email": clean_email,
-                "playerName": existing_by_email.name,
+                "playerName": target.name,
             },
         )
 

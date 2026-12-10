@@ -324,17 +324,24 @@ def test_legacy_simulated_account_recovery_and_vault_verification_status(client:
         role="participant",
         google_id="google-1850461449",
     )
-    legacy_cleared = Player(
+    legacy_ws_cleared = Player(
+        id="P7728",
+        name="Workspace Legacy User",
+        email="workspace.legacy@dariai.tech",
+        role="participant",
+        google_id=None,
+    )
+    gmail_unlinked = Player(
         id="P7727",
         name="Prithviiramesh1",
         email="prithviiramesh1@gmail.com",
         role="participant",
         google_id=None,
     )
-    db = MockPlayerDB([admin, participant, legacy_sim, legacy_cleared])
+    db = MockPlayerDB([admin, participant, legacy_sim, legacy_ws_cleared, gmail_unlinked])
     app.dependency_overrides[get_db] = lambda: db
     try:
-        # 1. Both legacy simulated and cleared accounts reject email-only auto-login with 409 recoveryRequired
+        # 1a. Workspace legacy simulated and cleared accounts STILL reject auto-login with 409 recoveryRequired
         with patch(
             "app.core.security.google_id_token.verify_oauth2_token",
             return_value=_make_claims(sub="109998887776665554443", email="prithvii.ramesh@dariai.tech", hd="dariai.tech"),
@@ -346,15 +353,27 @@ def test_legacy_simulated_account_recovery_and_vault_verification_status(client:
 
         with patch(
             "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="108887776665554443339", email="workspace.legacy@dariai.tech", hd="dariai.tech"),
+        ):
+            r_ws = client.post("/api/auth/google", json={"credential": "p7728.jwt"})
+        assert r_ws.status_code == 409
+        assert r_ws.json().get("recoveryRequired") is True
+        assert legacy_ws_cleared.google_id is None
+
+        # 1b. Consumer Gmail unlinked participant (P7727) auto-links cleanly under Option A
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
             return_value=_make_claims(sub="108887776665554443332", email="prithviiramesh1@gmail.com"),
         ):
-            r_cleared = client.post("/api/auth/google", json={"credential": "p7727.jwt"})
-        assert r_cleared.status_code == 409
-        assert r_cleared.json().get("recoveryRequired") is True
-        assert legacy_cleared.google_id is None
+            r_gmail = client.post("/api/auth/google", json={"credential": "p7727.jwt"})
+        assert r_gmail.status_code == 200
+        assert r_gmail.json()["autoLinked"] is True
+        assert r_gmail.json()["player"]["id"] == "P7727"
+        assert gmail_unlinked.google_id == "108887776665554443332"
+        client.cookies.clear()
 
         # 2. Unauthenticated user cannot issue recovery code
-        assert client.post("/api/auth/link-code", json={"player_id": "P7727"}).status_code in (401, 403)
+        assert client.post("/api/auth/link-code", json={"player_id": "P7728"}).status_code in (401, 403)
 
         # 3. Participant cannot issue recovery code
         with patch(
@@ -365,7 +384,7 @@ def test_legacy_simulated_account_recovery_and_vault_verification_status(client:
         part_csrf = client.cookies.get("dariai_csrf")
         assert client.post(
             "/api/auth/link-code",
-            json={"player_id": "P7727"},
+            json={"player_id": "P7728"},
             headers={"X-CSRF-Token": part_csrf},
         ).status_code == 403
 
@@ -384,7 +403,8 @@ def test_legacy_simulated_account_recovery_and_vault_verification_status(client:
         assert by_id["P8608"]["googleVerified"] is True
         assert by_id["P3971"]["googleVerified"] is False
         assert by_id["P3971"]["legacyUnverified"] is True
-        assert by_id["P7727"]["googleVerified"] is False
+        assert by_id["P7728"]["googleVerified"] is False
+        assert by_id["P7727"]["googleVerified"] is True
 
         # Cannot issue recovery code for already genuinely verified user
         assert client.post(
@@ -393,10 +413,10 @@ def test_legacy_simulated_account_recovery_and_vault_verification_status(client:
             headers={"X-CSRF-Token": admin_csrf},
         ).status_code == 409
 
-        # Admin issues recovery code for cleared legacy account P7727
+        # Admin issues recovery code for cleared Workspace legacy account P7728
         code_res = client.post(
             "/api/auth/link-code",
-            json={"player_id": "P7727"},
+            json={"player_id": "P7728"},
             headers={"X-CSRF-Token": admin_csrf},
         )
         assert code_res.status_code == 200
@@ -410,16 +430,16 @@ def test_legacy_simulated_account_recovery_and_vault_verification_status(client:
         client.cookies.clear()
         with patch(
             "app.core.security.google_id_token.verify_oauth2_token",
-            return_value=_make_claims(sub="108887776665554443332", email="prithviiramesh1@gmail.com"),
+            return_value=_make_claims(sub="108887776665554443339", email="workspace.legacy@dariai.tech", hd="dariai.tech"),
         ):
             link_res = client.post(
                 "/api/auth/link-google",
-                json={"credential": "p7727.jwt", "link_code": code},
+                json={"credential": "p7728.jwt", "link_code": code},
             )
         assert link_res.status_code == 200
-        assert link_res.json()["player"]["id"] == "P7727"
+        assert link_res.json()["player"]["id"] == "P7728"
         assert link_res.json()["player"]["role"] == "participant"
-        assert legacy_cleared.google_id == "108887776665554443332"
+        assert legacy_ws_cleared.google_id == "108887776665554443339"
     finally:
         app.dependency_overrides.clear()
 
@@ -972,3 +992,378 @@ def test_v6_legacy_one_time_recovery_and_privileged_takeover_block(client: TestC
         assert "admin-user-filter" in vault_html.text
     finally:
         app.dependency_overrides.clear()
+
+
+def test_v7_option_a_gmail_auto_link_preserves_profile_and_blocks_high_risk(client: TestClient, caplog):
+    """Option A auto-links active low-risk Gmail participants while blocking privileged/Workspace/keyed accounts."""
+    import logging
+    from app.models.game_stat import PlayerGameStat
+
+    unlinked_gmail = Player(
+        id="P5101",
+        name="LegacyGamer99",
+        email="legacygamer99@gmail.com",
+        role="participant",
+        google_id=None,
+        game_stats=[PlayerGameStat(player_id="P5101", game="prompt-mirror", level=1, rounds_played=7, high_score=94)],
+    )
+    legacy_googlemail = Player(
+        id="P5102",
+        name="OldGoogleMailPlayer",
+        email="oldplayer@googlemail.com",
+        role="participant",
+        google_id="google-1234567890",
+        game_stats=[PlayerGameStat(player_id="P5102", game="prompt-mirror", level=2, rounds_played=3, high_score=88)],
+    )
+    unlinked_admin_gmail = Player(
+        id="P5103",
+        name="AdminGmail",
+        email="admingmail@gmail.com",
+        role="admin",
+        google_id=None,
+    )
+    keyed_participant = Player(
+        id="P5104",
+        name="KeyedParticipant",
+        email="keyholder@gmail.com",
+        role="participant",
+        google_id=None,
+        openai_api_key="sk-legacy-hidden-key",
+    )
+    demoted_history_user = Player(
+        id="P5105",
+        name="ExAdminParticipant",
+        email="exadmin@gmail.com",
+        role="participant",
+        google_id=None,
+    )
+    workspace_participant = Player(
+        id="P5106",
+        name="WorkspaceParticipant",
+        email="student@university.edu",
+        role="participant",
+        google_id=None,
+    )
+    disabled_gmail = Player(
+        id="P5107",
+        name="DisabledGmail",
+        email="disableduser@gmail.com",
+        role="participant",
+        google_id=None,
+        is_active=False,
+    )
+    hist_setting = AppSetting(
+        key="old_admin_setting",
+        value="1",
+        updated_by_player_id="P5105",
+    )
+    db = MockPlayerDB(
+        [
+            unlinked_gmail,
+            legacy_googlemail,
+            unlinked_admin_gmail,
+            keyed_participant,
+            demoted_history_user,
+            workspace_participant,
+            disabled_gmail,
+        ],
+        settings={hist_setting.key: hist_setting},
+    )
+    app.dependency_overrides[get_db] = lambda: db
+    caplog.set_level(logging.INFO, logger="dariai_picture_mirror.auth.audit")
+    try:
+        # 1. Eligible unlinked Gmail participant auto-links, preserves Player ID/username/scores/role
+        c1 = _make_claims(
+            sub="100111222333444555661",
+            email="legacygamer99@gmail.com",
+            name="NewGoogleDisplayName",
+            jti="v7-jti-1",
+        )
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c1):
+            r1 = client.post("/api/auth/google", json={"credential": "g1.jwt", "deviceToken": "dev-1"})
+        assert r1.status_code == 200
+        b1 = r1.json()
+        assert b1["ok"] is True
+        assert b1["isNew"] is False
+        assert b1["autoLinked"] is True
+        assert b1["player"]["id"] == "P5101"
+        assert b1["player"]["name"] == "LegacyGamer99"
+        assert b1["player"]["role"] == "participant"
+        assert b1["player"]["googleVerified"] is True
+        assert b1["player"]["games"]["prompt-mirror"]["solo"]["bestScore"] == 94
+        assert unlinked_gmail.google_id == "100111222333444555661"
+        assert "AUTO_LINKED_PARTICIPANT player_id=P5101 prev_state=unlinked" in caplog.text
+        assert "sk-legacy-hidden-key" not in caplog.text
+        assert "100111222333444555661" not in caplog.text
+
+        # Token replay on the auto-link credential is rejected (401)
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c1):
+            assert client.post("/api/auth/google", json={"credential": "g1.jwt"}).status_code == 401
+
+        # Different Google sub cannot overwrite the newly verified sub
+        client.cookies.clear()
+        c1_hijack = _make_claims(sub="999999999999999999999", email="legacygamer99@gmail.com")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c1_hijack):
+            assert client.post("/api/auth/google", json={"credential": "hijack.jwt"}).status_code == 409
+        assert unlinked_gmail.google_id == "100111222333444555661"
+
+        # 2. Eligible legacy simulated @googlemail.com participant auto-links and subsequently logs in directly via sub
+        c2 = _make_claims(sub="100111222333444555662", email="oldplayer@googlemail.com", jti="v7-jti-2")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c2):
+            r2 = client.post("/api/auth/google", json={"credential": "g2.jwt"})
+        assert r2.status_code == 200
+        assert r2.json()["autoLinked"] is True
+        assert r2.json()["player"]["id"] == "P5102"
+        assert legacy_googlemail.google_id == "100111222333444555662"
+        assert "AUTO_LINKED_PARTICIPANT player_id=P5102 prev_state=legacy_simulated" in caplog.text
+
+        client.cookies.clear()
+        c2_return = _make_claims(sub="100111222333444555662", email="oldplayer@googlemail.com", jti="v7-jti-2b")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c2_return):
+            r2_ret = client.post("/api/auth/google", json={"credential": "g2b.jwt"})
+        assert r2_ret.status_code == 200
+        assert r2_ret.json()["isNew"] is False
+        assert r2_ret.json()["player"]["id"] == "P5102"
+        assert r2_ret.json()["player"]["games"]["prompt-mirror"]["solo"]["bestScore"] == 88
+
+        # 3. High-risk / uncertain ownership accounts MUST NOT auto-link
+        blocked_cases = [
+            (unlinked_admin_gmail, _make_claims(sub="100111222333444555663", email="admingmail@gmail.com"), "privileged_role"),
+            (keyed_participant, _make_claims(sub="100111222333444555664", email="keyholder@gmail.com"), "holds_api_key"),
+            (demoted_history_user, _make_claims(sub="100111222333444555665", email="exadmin@gmail.com"), "admin_history"),
+            (workspace_participant, _make_claims(sub="100111222333444555666", email="student@university.edu", hd="university.edu"), "non_consumer_gmail_domain"),
+        ]
+        for player_obj, claims_obj, expected_reason in blocked_cases:
+            client.cookies.clear()
+            with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims_obj):
+                resp = client.post("/api/auth/google", json={"credential": f"{player_obj.id}.jwt"})
+            assert resp.status_code == 409, f"Expected 409 for {player_obj.id}, got {resp.status_code}"
+            body = resp.json()
+            assert body["recoveryRequired"] is True
+            assert body["recoveryReason"] == expected_reason
+            assert player_obj.google_id is None
+
+        # 4. Disabled Gmail account is rejected with 403 and never linked
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="100111222333444555667", email="disableduser@gmail.com"),
+        ):
+            r_dis = client.post("/api/auth/google", json={"credential": "dis.jwt"})
+        assert r_dis.status_code == 403
+        assert disabled_gmail.google_id is None
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_real_postgres_v7_concurrent_auto_link_and_conflict_safety():
+    """Real PostgreSQL concurrency test: simultaneous logins link once safely and block conflicting subs."""
+    import uuid
+    from concurrent.futures import ThreadPoolExecutor
+    from app.models.game_stat import PlayerGameStat
+    from app.services.auth_service import auto_link_verified_gmail_participant
+
+    try:
+        pg_engine, LocalSession = _get_local_pg_sessionmaker()
+    except Exception as exc:
+        import pytest
+        pytest.skip(f"Local PostgreSQL unavailable for integration test: {exc}")
+
+    pid = f"PTEST_V7_{uuid.uuid4().hex[:6].upper()}"
+    email = f"{pid.lower()}@gmail.com"
+    owner_sub = f"777{uuid.uuid4().int % (10**18):018d}"
+    other_sub = f"666{uuid.uuid4().int % (10**18):018d}"
+
+    setup_db = LocalSession()
+    try:
+        assert setup_db.bind.dialect.name == "postgresql"
+        target = Player(
+            id=pid,
+            name="PG Concurrent Gmail User",
+            email=email,
+            role="participant",
+            google_id="google-99887766",
+            game_stats=[PlayerGameStat(player_id=pid, game="prompt-mirror", level=1, rounds_played=6, high_score=95)],
+        )
+        setup_db.add(target)
+        setup_db.commit()
+    finally:
+        setup_db.close()
+
+    try:
+        claims_owner = {
+            "sub": owner_sub,
+            "email": email,
+            "email_verified": True,
+            "picture": "https://example.com/p.png",
+        }
+        workers = 4
+
+        def _worker_same_user(_):
+            wdb = LocalSession()
+            try:
+                st, pl, _reason = auto_link_verified_gmail_participant(
+                    db=wdb,
+                    player_id=pid,
+                    sub=owner_sub,
+                    idinfo=claims_owner,
+                    device_token="pg-concurrent-dev",
+                )
+                return st, (pl.id if pl else None)
+            finally:
+                wdb.close()
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            outcomes = list(pool.map(_worker_same_user, range(workers)))
+
+        statuses = [s for s, _ in outcomes]
+        assert statuses.count("linked") == 1
+        assert statuses.count("already_linked_same_sub") == workers - 1
+        assert all(resolved_id == pid for _, resolved_id in outcomes)
+
+        # Conflicting different sub cannot overwrite the bound sub
+        conflict_db = LocalSession()
+        try:
+            st_conflict, pl_conflict, reason_conflict = auto_link_verified_gmail_participant(
+                db=conflict_db,
+                player_id=pid,
+                sub=other_sub,
+                idinfo={"sub": other_sub, "email": email, "email_verified": True},
+            )
+            assert st_conflict == "conflict_different_sub"
+            assert pl_conflict is None
+            assert reason_conflict == "already_verified_sub"
+        finally:
+            conflict_db.close()
+
+        # Verify Player ID, name, role, google_id, and stats remained preserved
+        verify_db = LocalSession()
+        try:
+            refreshed = verify_db.get(Player, pid)
+            assert refreshed is not None
+            assert refreshed.name == "PG Concurrent Gmail User"
+            assert refreshed.role == "participant"
+            assert refreshed.google_id == owner_sub
+            assert refreshed.game_stats[0].high_score == 95
+            assert refreshed.game_stats[0].rounds_played == 6
+        finally:
+            verify_db.close()
+    finally:
+        cleanup_db = LocalSession()
+        try:
+            p = cleanup_db.get(Player, pid)
+            if p:
+                cleanup_db.delete(p)
+            cleanup_db.commit()
+        finally:
+            cleanup_db.close()
+        pg_engine.dispose()
+
+
+def test_v7_ambiguous_case_variant_email_blocks_auto_link(client: TestClient):
+    """If case-variant duplicate emails exist (Alice@gmail.com & alice@gmail.com), block auto-link cleanly."""
+    p1 = Player(id="P_CASE1", name="Case One", email="CaseUser@gmail.com", role="participant", google_id=None)
+    p2 = Player(id="P_CASE2", name="Case Two", email="caseuser@gmail.com", role="participant", google_id=None)
+    db = MockPlayerDB([p1, p2])
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        claims = _make_claims(sub="100111222333444555699", email="caseuser@gmail.com")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims):
+            res = client.post("/api/auth/google", json={"credential": "case.jwt"})
+        assert res.status_code == 409
+        assert res.json()["recoveryRequired"] is True
+        assert res.json()["recoveryReason"] == "ambiguous_email_match"
+        assert p1.google_id is None and p2.google_id is None
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_real_postgres_v7_affected_gmail_participant_fixture_end_to_end(client: TestClient):
+    """Isolated local PG fixture matching production unlinked Gmail participant -> direct login + atomic JTI."""
+    import hashlib
+    import uuid
+    from app.models.game_stat import PlayerGameStat
+    from app.models.security_state import UsedGoogleToken
+
+    try:
+        pg_engine, LocalSession = _get_local_pg_sessionmaker()
+    except Exception as exc:
+        import pytest
+        pytest.skip(f"Local PostgreSQL unavailable for integration test: {exc}")
+
+    pid = f"P_FX_{uuid.uuid4().hex[:6].upper()}"
+    email = f"affected.{uuid.uuid4().hex[:8]}@gmail.com"
+    real_sub = f"104{uuid.uuid4().int % (10**18):018d}"
+    jti_first = f"fx-jti-1-{uuid.uuid4().hex[:8]}"
+    jti_second = f"fx-jti-2-{uuid.uuid4().hex[:8]}"
+
+    seed_db = LocalSession()
+    try:
+        fixture_player = Player(
+            id=pid,
+            name="Affected Gmail Participant",
+            email=email,
+            role="participant",
+            google_id=None,
+            game_stats=[PlayerGameStat(player_id=pid, game="prompt-mirror", level=1, rounds_played=9, high_score=97)],
+        )
+        seed_db.add(fixture_player)
+        seed_db.commit()
+    finally:
+        seed_db.close()
+
+    def _pg_db():
+        s = LocalSession()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = _pg_db
+    try:
+        # 1. Previously affected unlinked Gmail participant logs in without recovery code
+        c1 = _make_claims(sub=real_sub, email=email, name="Google Name Ignored", jti=jti_first)
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c1):
+            r1 = client.post("/api/auth/google", json={"credential": "fx.1.jwt", "deviceToken": "fx-dev-1"})
+        assert r1.status_code == 200
+        b1 = r1.json()
+        assert b1["ok"] is True
+        assert b1["isNew"] is False
+        assert b1["autoLinked"] is True
+        assert b1["player"]["id"] == pid
+        assert b1["player"]["name"] == "Affected Gmail Participant"
+        assert b1["player"]["role"] == "participant"
+        assert b1["player"]["games"]["prompt-mirror"]["solo"]["bestScore"] == 97
+        assert client.get("/api/players/me").status_code == 200
+
+        # 2. Replay of the same Google credential JTI fails (committed atomically with google_id)
+        client.cookies.clear()
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c1):
+            assert client.post("/api/auth/google", json={"credential": "fx.1.jwt"}).status_code == 401
+
+        # 3. Returning login on a new device succeeds directly by sub without recovery or autoLinked
+        with TestClient(app) as client2:
+            c2 = _make_claims(sub=real_sub, email=email, jti=jti_second)
+            with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=c2):
+                r2 = client2.post("/api/auth/google", json={"credential": "fx.2.jwt", "deviceToken": "fx-dev-2"})
+            assert r2.status_code == 200
+            b2 = r2.json()
+            assert b2["isNew"] is False
+            assert b2.get("autoLinked") is not True
+            assert b2["player"]["id"] == pid
+            assert b2["player"]["games"]["prompt-mirror"]["solo"]["played"] == 9
+    finally:
+        app.dependency_overrides.clear()
+        cleanup_db = LocalSession()
+        try:
+            p = cleanup_db.get(Player, pid)
+            if p:
+                cleanup_db.delete(p)
+            for j in (jti_first, jti_second):
+                th = hashlib.sha256(f"{real_sub}:{j}".encode("utf-8")).hexdigest()
+                ug = cleanup_db.get(UsedGoogleToken, th)
+                if ug:
+                    cleanup_db.delete(ug)
+            cleanup_db.commit()
+        finally:
+            cleanup_db.close()
+        pg_engine.dispose()

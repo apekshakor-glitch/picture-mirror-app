@@ -153,6 +153,18 @@ def is_google_authoritative_email(idinfo: Dict[str, Any]) -> bool:
     return False
 
 
+def is_google_consumer_gmail(idinfo: Dict[str, Any]) -> bool:
+    """Return True only for verified consumer Gmail / Googlemail accounts (non-Workspace)."""
+    if idinfo.get("email_verified") is not True:
+        return False
+    email = str(idinfo.get("email") or "").strip().lower()
+    if "@" not in email:
+        return False
+    domain = email.rsplit("@", 1)[1]
+    hd = str(idinfo.get("hd") or "").strip().lower()
+    return domain in GOOGLE_CONSUMER_DOMAINS and not hd
+
+
 def enforce_authoritative_email_policy(idinfo: Dict[str, Any], settings: Settings) -> None:
     """Block third-party email domains unless a real email verification provider is configured."""
     if is_google_authoritative_email(idinfo):
@@ -255,7 +267,12 @@ def is_session_revoked(jti: str, db: Optional[Any] = None) -> bool:
     return jti in _revoked_jtis
 
 
-def consume_google_token_jti(idinfo: Dict[str, Any], db: Optional[Any] = None, check_only: bool = False) -> None:
+def consume_google_token_jti(
+    idinfo: Dict[str, Any],
+    db: Optional[Any] = None,
+    check_only: bool = False,
+    commit: bool = True,
+) -> None:
     """Enforce single-use replay protection when a Google ID token carries a unique jti claim."""
     jti = str(idinfo.get("jti") or "").strip()
     if not jti:
@@ -281,6 +298,8 @@ def consume_google_token_jti(idinfo: Dict[str, Any], db: Optional[Any] = None, c
             db.delete(existing)
             db.flush()
         db.add(UsedGoogleToken(token_hash=token_hash, expires_at=expires_dt))
+        if not commit:
+            return
         try:
             db.commit()
         except IntegrityError as exc:

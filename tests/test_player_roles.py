@@ -48,6 +48,8 @@ class MockPlayerDB:
                         filtered = [p for p in filtered if str(p.id).lower() == str(right_val).lower()]
                     elif left == "role" and right_val is not None:
                         filtered = [p for p in filtered if p.role == right_val]
+                    elif left == "updated_by_player_id" and right_val is not None:
+                        filtered = [p for p in filtered if getattr(p, "updated_by_player_id", None) == right_val]
                 return QueryMock(filtered)
 
             def order_by(self, *args):
