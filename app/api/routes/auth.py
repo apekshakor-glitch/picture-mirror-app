@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -47,6 +48,7 @@ router = APIRouter(prefix="/api", tags=["Authentication & Admin Keys"])
 
 class GoogleCredentialRequest(BaseModel):
     credential: str
+    deviceToken: Optional[str] = None
 
 
 class SignupRequest(BaseModel):
@@ -88,6 +90,43 @@ def _session_player_payload(player: Player, all_tstats: dict) -> dict:
     return player_dict
 
 
+def _complete_verified_login(
+    response: Response,
+    player: Player,
+    db: Session,
+    settings: Settings,
+    token_picture: str = "",
+    token_name: str = "",
+    clean_email: str = "",
+    device_token: Optional[str] = None,
+    is_new: bool = False,
+) -> dict:
+    """Update missing profile fields cleanly, issue session cookies, and return player payload."""
+    if token_picture and not player.avatar_url:
+        player.avatar_url = token_picture
+    if token_name and not player.name:
+        player.name = token_name
+    if clean_email and player.email != clean_email:
+        other = get_player_by_email(db, clean_email)
+        if not other or other.id == player.id:
+            player.email = clean_email
+    if device_token and player.device_token != device_token:
+        player.device_token = device_token
+    player.last_active_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(player)
+
+    issue_session_cookies(response, player, settings)
+    all_tstats = get_all_tournament_stats(db)
+    msg = f"Welcome to DaRI AI, {player.name}!" if is_new else f"Welcome back, {player.name}!"
+    return {
+        "ok": True,
+        "isNew": is_new,
+        "player": _session_player_payload(player, all_tstats),
+        "message": msg,
+    }
+
+
 @router.post("/auth/google")
 def google_auth(
     payload: GoogleCredentialRequest,
@@ -100,7 +139,8 @@ def google_auth(
     - Verifies token signature, issuer, audience, expiration, and email_verified=True.
     - Requires a Google-authoritative email domain unless a real email provider is configured.
     - Looks up existing users strictly by verified Google subject (sub).
-    - Does NOT auto-link existing unlinked accounts solely by matching email.
+    - Automatically creates a new verified 'participant' profile for brand-new Google users.
+    - Does NOT auto-link pre-existing unlinked/legacy accounts solely by matching email.
     """
     expected_client_id = settings.get_google_client_id()
     idinfo = verify_google_id_token(payload.credential, expected_client_id)
@@ -117,27 +157,17 @@ def google_auth(
         if player.is_active is False:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
         consume_google_token_jti(idinfo, db)
-        if token_picture and not player.avatar_url:
-            player.avatar_url = token_picture
-        if token_name and not player.name:
-            player.name = token_name
-        if clean_email and player.email != clean_email:
-            # Update email only if no other account holds it
-            other = get_player_by_email(db, clean_email)
-            if not other or other.id == player.id:
-                player.email = clean_email
-        player.last_active_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(player)
-
-        issue_session_cookies(response, player, settings)
-        all_tstats = get_all_tournament_stats(db)
-        return {
-            "ok": True,
-            "isNew": False,
-            "player": _session_player_payload(player, all_tstats),
-            "message": f"Welcome back, {player.name}!",
-        }
+        return _complete_verified_login(
+            response=response,
+            player=player,
+            db=db,
+            settings=settings,
+            token_picture=token_picture,
+            token_name=token_name,
+            clean_email=clean_email,
+            device_token=payload.deviceToken,
+            is_new=False,
+        )
 
     # 2. Prevent automatic account linking or takeover by email collision
     existing_by_email = get_player_by_email(db, clean_email)
@@ -147,32 +177,63 @@ def google_auth(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="This email is already linked to a different Google account.",
             )
+        if existing_by_email.is_active is False:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
             content={
                 "detail": (
-                    "An existing account already uses this email without a verified Google ID. "
-                    "Please enter a one-time recovery code from an administrator to link your Google account."
+                    "An existing DaRI AI profile uses this email without a verified Google ID. "
+                    "Enter a one-time recovery code from an administrator once to link your account."
                 ),
                 "recoveryRequired": True,
+                "legacyAccount": is_legacy_simulated_google_id(existing_by_email.google_id),
+                "isPrivileged": existing_by_email.role == "admin",
                 "email": clean_email,
                 "playerName": existing_by_email.name,
             },
         )
 
-    # 3. Verified brand-new Google user -> issue signed pending token for onboarding confirmation
+    # 3. Verified brand-new Google user -> automatically register participant profile & sign in
     consume_google_token_jti(idinfo, db)
-    pending_token = create_pending_signup_token(idinfo, settings)
+    try:
+        player = create_verified_google_player(
+            db=db,
+            sub=sub,
+            email=clean_email,
+            name=token_name,
+            avatar_url=token_picture,
+            device_token=payload.deviceToken,
+        )
+    except IntegrityError:
+        db.rollback()
+        raced_player = get_player_by_google_sub(db, sub)
+        if raced_player:
+            if raced_player.is_active is False:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
+            return _complete_verified_login(
+                response=response,
+                player=raced_player,
+                db=db,
+                settings=settings,
+                token_picture=token_picture,
+                token_name=token_name,
+                clean_email=clean_email,
+                device_token=payload.deviceToken,
+                is_new=False,
+            )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An existing account already uses this email. Secure account linking is required.",
+        )
+
+    issue_session_cookies(response, player, settings)
+    all_tstats = get_all_tournament_stats(db)
     return {
         "ok": True,
         "isNew": True,
-        "pendingToken": pending_token,
-        "googleUser": {
-            "name": token_name,
-            "email": clean_email,
-            "avatar": token_picture,
-        },
-        "message": "First-time Google user. Please confirm to complete signup.",
+        "player": _session_player_payload(player, all_tstats),
+        "message": f"Welcome to DaRI AI, {player.name}!",
     }
 
 

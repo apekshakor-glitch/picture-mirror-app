@@ -85,42 +85,13 @@
     </div>
   </section>
 
-  <!-- MODAL: First-Time Google OAuth Profile Setup -->
-  <div id="modal-google-onboarding" class="auth-modal-backdrop" hidden>
-    <div class="auth-modal-card">
-      <div class="auth-modal-header">
-        <span class="google-badge-pill">Google Sign-In</span>
-        <h2>Welcome to DaRI AI Arcade!</h2>
-        <p class="muted">You're signing in with Google for the first time. Complete setup to enter the arcade:</p>
-      </div>
-
-      <div class="google-user-summary">
-        <div id="google-avatar-display" class="google-avatar-img">G</div>
-        <div class="google-user-details">
-          <div id="google-onboard-name" class="google-user-name">User Name</div>
-          <div class="google-verified-tag">
-            <span>✓ Verified Google Account:</span>
-            <span id="google-onboard-email">user@gmail.com</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="google-onboard-role-note" style="margin: 14px 0 16px 0; padding: 10px 14px; background: rgba(255,255,255,0.04); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); font-size: 0.85rem; color: var(--muted);">
-        <span>Role: </span><strong style="color:var(--text,#fff);">Dari Participant</strong> &mdash; Play solo challenges &amp; join tournaments. (Admin privileges are granted by an existing admin).
-      </div>
-
-      <button id="btn-google-complete-signup" class="btn-primary btn-block" type="button">Confirm &amp; Enter Arcade</button>
-      <p id="google-onboard-error" class="error" hidden></p>
-    </div>
-  </div>
-
   <!-- MODAL: One-Time Legacy Account Recovery & Google Linking -->
   <div id="modal-google-recovery" class="auth-modal-backdrop" hidden>
     <div class="auth-modal-card">
       <div class="auth-modal-header">
-        <span class="google-badge-pill">Account Recovery</span>
+        <span class="google-badge-pill">One-Time Account Recovery</span>
         <h2>Link Your Google Account</h2>
-        <p class="muted">An existing DaRI AI profile uses this email without a verified Google ID. Enter a one-time recovery code from an administrator to preserve your player ID and records.</p>
+        <p class="muted">We found an existing DaRI AI profile for this email. Link it once with a single-use administrator recovery code to keep your Player ID, scores, and role &mdash; future logins will be automatic.</p>
       </div>
 
       <div class="google-user-summary">
@@ -134,8 +105,10 @@
         </div>
       </div>
 
+      <p id="google-recovery-admin-note" class="hint" hidden style="margin: 12px 0 0; color: var(--accent-bright);">Administrator account protection enabled: a single-use recovery code issued by a verified administrator in Vault is required.</p>
+
       <div class="google-custom-acc-section" style="margin: 14px 0 16px 0;">
-        <label for="input-google-recovery-code" style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--muted);">One-Time Administrator Recovery Code</label>
+        <label for="input-google-recovery-code" style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--muted);">One-Time Administrator Recovery Code (15-min expiry)</label>
         <input id="input-google-recovery-code" type="text" autocomplete="off" spellcheck="false" placeholder="Paste single-use recovery code" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.16); background:rgba(0,0,0,0.28); color:var(--text,#fff); font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
       </div>
 
@@ -1748,6 +1721,6 @@
   </button>
 </nav>
 
-<script src="app.js?v=20261210_01"></script>
+<script src="app.js?v=20261210_02"></script>
 </body>
 </html>

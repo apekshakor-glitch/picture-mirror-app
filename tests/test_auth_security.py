@@ -46,32 +46,27 @@ def test_stale_db_google_client_id_cannot_override_config(client: TestClient):
 
 
 def test_valid_google_auth_signup_and_session_lifecycle(client: TestClient):
-    """Valid Google token -> onboarding pendingToken -> signup -> session cookie -> /auth/me -> logout revokes session."""
+    """Valid Google token auto-provisions participant in one step -> session cookie -> /auth/me -> logout -> re-login."""
     db = MockPlayerDB()
     app.dependency_overrides[get_db] = lambda: db
     try:
         claims = _make_claims(sub="sub-new-user", email="newuser@gmail.com", name="New User")
         with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims):
-            res = client.post("/api/auth/google", json={"credential": "valid.google.jwt"})
+            res = client.post(
+                "/api/auth/google",
+                json={"credential": "valid.google.jwt", "deviceToken": "dev-new-1"},
+            )
         assert res.status_code == 200
         body = res.json()
         assert body["ok"] is True
         assert body["isNew"] is True
-        assert body["pendingToken"]
-        assert body["googleUser"]["email"] == "newuser@gmail.com"
-
-        # Complete signup using signed pendingToken (never trusting client email/role/sub)
-        signup_res = client.post(
-            "/api/auth/signup",
-            json={"pendingToken": body["pendingToken"], "role": "admin"},
-        )
-        assert signup_res.status_code == 200
-        player = signup_res.json()["player"]
+        assert "pendingToken" not in body
+        player = body["player"]
         assert player["email"] == "newuser@gmail.com"
-        assert player["role"] == "participant"  # Role elevation ignored
+        assert player["role"] == "participant"
         assert player["googleId"] == "sub-new-user"
 
-        # Session cookie and CSRF cookie issued
+        # Session cookie and CSRF cookie issued immediately
         assert client.cookies.get("dariai_session")
         csrf = client.cookies.get("dariai_csrf")
         assert csrf
@@ -86,9 +81,20 @@ def test_valid_google_auth_signup_and_session_lifecycle(client: TestClient):
         assert logout_res.status_code == 200
 
         # Replaying old session cookie after logout must fail with 401
-        old_session = signup_res.cookies.get("dariai_session")
+        old_session = res.cookies.get("dariai_session")
         client.cookies.set("dariai_session", old_session)
         assert client.get("/api/auth/me").status_code == 401
+
+        # Logging in again issues a fresh session and returns existing profile (isNew=False)
+        client.cookies.clear()
+        relogin_claims = _make_claims(sub="sub-new-user", email="newuser@gmail.com", name="New User")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=relogin_claims):
+            re_res = client.post("/api/auth/google", json={"credential": "relogin.google.jwt"})
+        assert re_res.status_code == 200
+        re_body = re_res.json()
+        assert re_body["isNew"] is False
+        assert re_body["player"]["id"] == player["id"]
+        assert client.get("/api/auth/me").status_code == 200
     finally:
         app.dependency_overrides.clear()
 
@@ -776,3 +782,193 @@ def test_real_postgres_concurrent_recovery_code_consumption():
         finally:
             cleanup_db.close()
         pg_engine.dispose()
+
+
+def test_v6_duplicate_registration_different_device_and_race_guard(client: TestClient):
+    """V6 ensures zero duplicate profiles across repeat logins, different devices, and concurrent race creation."""
+    from sqlalchemy.exc import IntegrityError
+    from app.models.game_stat import PlayerGameStat
+
+    db = MockPlayerDB()
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        # 1. First Google login creates exactly one participant profile
+        claims_first = _make_claims(sub="sub-v6-dup", email="v6player@gmail.com", name="V6 Player")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims_first):
+            r1 = client.post(
+                "/api/auth/google",
+                json={"credential": "v6.1.jwt", "deviceToken": "laptop-device-1"},
+            )
+        assert r1.status_code == 200
+        p1 = r1.json()["player"]
+        assert r1.json()["isNew"] is True
+        assert len(db.players) == 1
+
+        # Simulate accumulated solo game stats on that player
+        created_player = next(p for p in db.players if p.id == p1["id"])
+        created_player.game_stats.append(
+            PlayerGameStat(player_id=p1["id"], game="prompt-mirror", level=1, rounds_played=5, high_score=92)
+        )
+
+        # 2. Second Google login from same browser returns existing account cleanly
+        claims_second = _make_claims(sub="sub-v6-dup", email="v6player@gmail.com", name="V6 Player")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims_second):
+            r2 = client.post("/api/auth/google", json={"credential": "v6.2.jwt"})
+        assert r2.status_code == 200
+        assert r2.json()["isNew"] is False
+        assert r2.json()["player"]["id"] == p1["id"]
+        assert r2.json()["player"]["games"]["prompt-mirror"]["solo"]["bestScore"] == 92
+        assert len(db.players) == 1
+
+        # 3. Login from a completely different device (fresh TestClient, empty cookies, new deviceToken)
+        with TestClient(app) as other_device:
+            claims_other = _make_claims(sub="sub-v6-dup", email="v6player@gmail.com", name="V6 Player")
+            with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims_other):
+                r3 = other_device.post(
+                    "/api/auth/google",
+                    json={"credential": "v6.3.jwt", "deviceToken": "phone-device-2"},
+                )
+            assert r3.status_code == 200
+            assert r3.json()["isNew"] is False
+            assert r3.json()["player"]["id"] == p1["id"]
+            assert r3.json()["player"]["games"]["prompt-mirror"]["solo"]["played"] == 5
+            assert other_device.get("/api/auth/me").status_code == 200
+            assert len(db.players) == 1
+
+        # 4. Concurrent registration race guard: IntegrityError during creation falls back to sub lookup
+        client.cookies.clear()
+        winning_player = Player(
+            id="P9991",
+            name="Race Winner",
+            email="racewinner@gmail.com",
+            role="participant",
+            google_id="sub-v6-race",
+        )
+
+        def _simulate_race_create(*args, **kwargs):
+            db.players.append(winning_player)
+            raise IntegrityError("INSERT INTO players", {}, Exception("duplicate key"))
+
+        claims_race = _make_claims(sub="sub-v6-race", email="racewinner@gmail.com", name="Race Winner")
+        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims_race), patch(
+            "app.api.routes.auth.create_verified_google_player",
+            side_effect=_simulate_race_create,
+        ):
+            r_race = client.post("/api/auth/google", json={"credential": "v6.race.jwt"})
+        assert r_race.status_code == 200
+        assert r_race.json()["isNew"] is False
+        assert r_race.json()["player"]["id"] == "P9991"
+        assert client.get("/api/auth/me").status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_v6_legacy_one_time_recovery_and_privileged_takeover_block(client: TestClient):
+    """Legacy/privileged unlinked accounts block email takeover; once recovered, returning logins need no code."""
+    from app.models.game_stat import PlayerGameStat
+
+    admin = Player(
+        id="P8608",
+        name="Verified Admin",
+        email="verified.admin@dariai.tech",
+        role="admin",
+        google_id="100710738268802576074",
+    )
+    legacy_admin = Player(
+        id="P1835",
+        name="Founder Legacy Admin",
+        email="founder@dariai.tech",
+        role="admin",
+        google_id="google-1900001835",
+        game_stats=[PlayerGameStat(player_id="P1835", game="prompt-mirror", level=1, rounds_played=12, high_score=98)],
+    )
+    legacy_participant = Player(
+        id="P3971",
+        name="Legacy Participant",
+        email="legacy.player@dariai.tech",
+        role="participant",
+        google_id=None,
+        game_stats=[PlayerGameStat(player_id="P3971", game="prompt-mirror", level=1, rounds_played=4, high_score=85)],
+    )
+    db = MockPlayerDB([admin, legacy_admin, legacy_participant])
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        # 1. Privileged legacy account refuses email-only auto-login and flags isPrivileged=True
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="111222333444555666777", email="founder@dariai.tech", hd="dariai.tech"),
+        ):
+            r_priv = client.post("/api/auth/google", json={"credential": "founder.attempt.jwt"})
+        assert r_priv.status_code == 409
+        priv_body = r_priv.json()
+        assert priv_body["recoveryRequired"] is True
+        assert priv_body["legacyAccount"] is True
+        assert priv_body["isPrivileged"] is True
+        assert legacy_admin.google_id == "google-1900001835"
+
+        # 2. Unlinked participant also requires one-time recovery code (isPrivileged=False)
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="999888777666555444333", email="legacy.player@dariai.tech", hd="dariai.tech"),
+        ):
+            r_part = client.post("/api/auth/google", json={"credential": "legacy.part.attempt.jwt"})
+        assert r_part.status_code == 409
+        part_body = r_part.json()
+        assert part_body["recoveryRequired"] is True
+        assert part_body["isPrivileged"] is False
+
+        # 3. Verified admin issues one-time recovery code for P3971
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="100710738268802576074", email="verified.admin@dariai.tech", hd="dariai.tech"),
+        ):
+            assert client.post("/api/auth/google", json={"credential": "admin.login.jwt"}).status_code == 200
+        admin_csrf = client.cookies.get("dariai_csrf")
+        code_res = client.post(
+            "/api/auth/link-code",
+            json={"player_id": "P3971"},
+            headers={"X-CSRF-Token": admin_csrf},
+        )
+        assert code_res.status_code == 200
+        one_time_code = code_res.json()["link_code"]
+
+        # 4. Complete recovery for P3971 -> preserves Player ID, stats, and role
+        client.cookies.clear()
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="999888777666555444333", email="legacy.player@dariai.tech", hd="dariai.tech"),
+        ):
+            link_res = client.post(
+                "/api/auth/link-google",
+                json={"credential": "legacy.part.link.jwt", "link_code": one_time_code},
+            )
+        assert link_res.status_code == 200
+        assert link_res.json()["player"]["id"] == "P3971"
+        assert link_res.json()["player"]["games"]["prompt-mirror"]["solo"]["bestScore"] == 85
+        assert legacy_participant.google_id == "999888777666555444333"
+
+        # 5. Returning user after linking NEVER gets prompted for a recovery code again (even on a new device)
+        with TestClient(app) as fresh_client:
+            with patch(
+                "app.core.security.google_id_token.verify_oauth2_token",
+                return_value=_make_claims(sub="999888777666555444333", email="legacy.player@dariai.tech", hd="dariai.tech"),
+            ):
+                direct_res = fresh_client.post(
+                    "/api/auth/google",
+                    json={"credential": "legacy.part.return.jwt", "deviceToken": "tablet-9"},
+                )
+            assert direct_res.status_code == 200
+            assert direct_res.json()["isNew"] is False
+            assert direct_res.json()["player"]["id"] == "P3971"
+            assert direct_res.json()["player"]["games"]["prompt-mirror"]["solo"]["played"] == 4
+
+        # 6. UI cleanup check: no Google onboarding modal remains in index.html; Vault has recovery filter
+        index_html = client.get("/")
+        assert index_html.status_code == 200
+        assert "modal-google-onboarding" not in index_html.text
+
+        vault_html = client.get("/challenges.html")
+        assert vault_html.status_code == 200
+        assert "admin-user-filter" in vault_html.text
+    finally:
+        app.dependency_overrides.clear()

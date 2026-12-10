@@ -491,9 +491,28 @@
     <div class="panel-header">
       <div>
         <h2>Registered Users Management</h2>
-        <p>Administrator controls to manage registered user roles and accounts.</p>
+        <p>Administrator controls to manage registered user roles, accounts, and one-time legacy recovery codes.</p>
       </div>
-      <span class="pill pill-admin" id="admin-users-count">0 Users</span>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span class="pill pill-unlinked" id="admin-recovery-count" style="display:none;">0 Need Recovery</span>
+        <span class="pill pill-admin" id="admin-users-count">0 Users</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px;">
+      <input
+        type="search"
+        id="admin-user-search"
+        class="select-control"
+        placeholder="Search by name, email, or player ID..."
+        style="flex:1 1 240px; cursor:text; font-weight:500;"
+        aria-label="Filter registered users"
+      />
+      <select id="admin-user-filter" class="select-control" aria-label="Account status filter">
+        <option value="all">All Users</option>
+        <option value="needs_recovery">Needs Recovery (Legacy / Unlinked)</option>
+        <option value="admins">Admins Only</option>
+        <option value="verified">Google Verified Only</option>
+      </select>
     </div>
     <div id="admin-recovery-box" style="display:none; margin-bottom:14px; padding:14px 16px; border-radius:10px; border:1px solid rgba(216,157,58,0.45); background:rgba(216,157,58,0.08);">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
@@ -667,27 +686,44 @@ function renderMyAccount(acc) {
   `;
 }
 
-async function loadRegisteredUsers() {
+let adminUsersCache = [];
+let adminControlsBound = false;
+
+function bindAdminUserControls() {
+  if (adminControlsBound) return;
+  const searchEl = document.getElementById("admin-user-search");
+  const filterEl = document.getElementById("admin-user-filter");
+  if (searchEl) searchEl.addEventListener("input", () => renderRegisteredUsers());
+  if (filterEl) filterEl.addEventListener("change", () => renderRegisteredUsers());
+  adminControlsBound = true;
+}
+
+function renderRegisteredUsers() {
   const listEl = document.getElementById("admin-users-list");
-  const countEl = document.getElementById("admin-users-count");
-  listEl.innerHTML = `<div style="color: var(--muted);">Loading registered accounts...</div>`;
+  const searchEl = document.getElementById("admin-user-search");
+  const filterEl = document.getElementById("admin-user-filter");
+  const query = (searchEl ? searchEl.value : "").trim().toLowerCase();
+  const mode = filterEl ? filterEl.value : "all";
 
-  const res = await fetch("/api/account/users", { credentials: "same-origin" });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) {
-    listEl.innerHTML = `<div style="color: var(--danger);">${escapeHtml(data.detail || data.error || "Could not load users.")}</div>`;
-    return;
-  }
+  const filtered = adminUsersCache.filter((u) => {
+    const isVerified = Boolean(u.googleVerified);
+    if (mode === "needs_recovery" && isVerified) return false;
+    if (mode === "verified" && !isVerified) return false;
+    if (mode === "admins" && u.role !== "admin") return false;
+    if (query) {
+      const hay = `${u.name || ""} ${u.email || ""} ${u.id || ""}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
 
-  const users = data.users || [];
-  countEl.textContent = `${users.length} User${users.length === 1 ? "" : "s"}`;
-  if (!users.length) {
-    listEl.innerHTML = `<div style="color: var(--muted);">No registered users found.</div>`;
+  if (!filtered.length) {
+    listEl.innerHTML = `<div style="color: var(--muted);">No matching accounts found.</div>`;
     return;
   }
 
   listEl.innerHTML = "";
-  users.forEach((u) => {
+  filtered.forEach((u) => {
     const isAdmin = u.role === "admin";
     const isSelf = currentAccount && currentAccount.id === u.id;
     const isVerified = Boolean(u.googleVerified);
@@ -726,6 +762,35 @@ async function loadRegisteredUsers() {
     row.querySelector(".js-delete-btn").addEventListener("click", () => deleteAccount(u.id, u.name));
     listEl.appendChild(row);
   });
+}
+
+async function loadRegisteredUsers() {
+  const listEl = document.getElementById("admin-users-list");
+  const countEl = document.getElementById("admin-users-count");
+  const recoveryCountEl = document.getElementById("admin-recovery-count");
+  bindAdminUserControls();
+  listEl.innerHTML = `<div style="color: var(--muted);">Loading registered accounts...</div>`;
+
+  const res = await fetch("/api/account/users", { credentials: "same-origin" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    listEl.innerHTML = `<div style="color: var(--danger);">${escapeHtml(data.detail || data.error || "Could not load users.")}</div>`;
+    return;
+  }
+
+  adminUsersCache = data.users || [];
+  countEl.textContent = `${adminUsersCache.length} User${adminUsersCache.length === 1 ? "" : "s"}`;
+  if (recoveryCountEl) {
+    const needsRecovery = adminUsersCache.filter((u) => !u.googleVerified).length;
+    recoveryCountEl.textContent = `${needsRecovery} Need Recovery`;
+    recoveryCountEl.style.display = needsRecovery > 0 ? "inline-block" : "none";
+  }
+  if (!adminUsersCache.length) {
+    listEl.innerHTML = `<div style="color: var(--muted);">No registered users found.</div>`;
+    return;
+  }
+
+  renderRegisteredUsers();
 }
 
 async function issueRecoveryCode(userId, userName, userEmail) {

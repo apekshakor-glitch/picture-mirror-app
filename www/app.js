@@ -1191,10 +1191,6 @@ function handleSignedOutElsewhere() {
 
 const authState = {
 
-  pendingGoogleUser: null,
-
-  pendingToken: null,
-
   pendingRecoveryCredential: null,
 
   googleClientId: (typeof GOOGLE_CLIENT_ID_OVERRIDE !== "undefined" && !GOOGLE_CLIENT_ID_OVERRIDE.includes("YOUR_GOOGLE_CLIENT_ID_HERE"))
@@ -1328,16 +1324,6 @@ function initGoogleAuth() {
   if (googleBtn) {
 
     googleBtn.addEventListener("click", handleGoogleButtonClick);
-
-  }
-
-
-
-  const btnGoogleComplete = el("btn-google-complete-signup");
-
-  if (btnGoogleComplete) {
-
-    btnGoogleComplete.addEventListener("click", finishGoogleSignup);
 
   }
 
@@ -1505,13 +1491,11 @@ async function processGoogleCredential(credential) {
 
       headers: { "Content-Type": "application/json" },
 
-      body: JSON.stringify({ credential })
+      body: JSON.stringify({ credential, deviceToken: getDeviceToken() })
 
     });
 
     const data = await res.json();
-
-
 
     if (!res.ok || !data.ok) {
 
@@ -1521,6 +1505,7 @@ async function processGoogleCredential(credential) {
         if (recoveryModal) {
           if (el("google-recovery-name")) el("google-recovery-name").textContent = data.playerName || "Existing Account";
           if (el("google-recovery-email")) el("google-recovery-email").textContent = data.email || "";
+          if (el("google-recovery-admin-note")) el("google-recovery-admin-note").hidden = !data.isPrivileged;
           if (el("input-google-recovery-code")) el("input-google-recovery-code").value = "";
           if (el("google-recovery-error")) {
             el("google-recovery-error").textContent = "";
@@ -1538,11 +1523,13 @@ async function processGoogleCredential(credential) {
 
     }
 
+    if (data.player) {
 
-
-    if (!data.isNew && data.player) {
-
-      showAuthToast("Google Sign-In Successful", `Welcome back, ${data.player.name}!`, "success");
+      const toastTitle = data.isNew ? "Welcome to DaRI AI!" : "Google Sign-In Successful";
+      const toastMsg = data.isNew
+        ? `Account created for ${data.player.name}.`
+        : `Welcome back, ${data.player.name}!`;
+      showAuthToast(toastTitle, toastMsg, "success");
 
       applyIdentity(data.player);
 
@@ -1564,41 +1551,7 @@ async function processGoogleCredential(credential) {
 
     }
 
-
-
-    // First time logging in with verified Google account -> confirm onboarding
-
-    authState.pendingToken = data.pendingToken || null;
-
-    authState.pendingGoogleUser = data.googleUser || null;
-
-    const modal = el("modal-google-onboarding");
-
-    if (!modal || !authState.pendingGoogleUser || !authState.pendingToken) {
-
-      showAuthToast("Sign-In Error", "Incomplete Google onboarding response.", "error");
-
-      return;
-
-    }
-
-    el("google-onboard-name").textContent = authState.pendingGoogleUser.name;
-
-    el("google-onboard-email").textContent = authState.pendingGoogleUser.email;
-
-    const avatar = el("google-avatar-display");
-
-    if (authState.pendingGoogleUser.avatar) {
-
-      avatar.innerHTML = `<img src="${authState.pendingGoogleUser.avatar}" alt="Avatar">`;
-
-    } else {
-
-      avatar.textContent = (authState.pendingGoogleUser.name[0] || "G").toUpperCase();
-
-    }
-
-    modal.hidden = false;
+    showAuthToast("Sign-In Error", "Incomplete Google authentication response.", "error");
 
   } catch (e) {
 
@@ -1610,70 +1563,9 @@ async function processGoogleCredential(credential) {
 
 
 
-async function finishGoogleSignup() {
-
-  if (!authState.pendingToken) return;
-
-  try {
-
-    const res = await fetch("/api/auth/signup", {
-
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({
-
-        pendingToken: authState.pendingToken,
-
-        deviceToken: getDeviceToken()
-
-      })
-
-    });
-
-    const data = await res.json();
-
-    if (!res.ok || !data.ok) throw new Error(data.error || data.detail || "Could not save profile.");
-
-
-
-    el("modal-google-onboarding").hidden = true;
-
-    authState.pendingGoogleUser = null;
-
-    authState.pendingToken = null;
-
-    showAuthToast("Welcome to DaRI AI!", `Profile registered for ${data.player.name}.`, "success");
-
-    applyIdentity(data.player);
-
-    await loadServerApiKey();
-
-    showScreen("wings");
-
-    refreshPlayerNameDatalist();
-
-  } catch (e) {
-
-    const err = el("google-onboard-error");
-
-    if (err) {
-
-      err.textContent = e.message;
-
-      err.hidden = false;
-
-    }
-
-  }
-
-}
-
-
-
 function closeGoogleRecoveryModal() {
   if (el("modal-google-recovery")) el("modal-google-recovery").hidden = true;
+  if (el("google-recovery-admin-note")) el("google-recovery-admin-note").hidden = true;
   if (el("input-google-recovery-code")) el("input-google-recovery-code").value = "";
   if (el("google-recovery-error")) {
     el("google-recovery-error").textContent = "";
@@ -1737,8 +1629,6 @@ async function finishGoogleRecovery() {
 
 function resetIdentityScreen() {
 
-  if (el("modal-google-onboarding")) el("modal-google-onboarding").hidden = true;
-
   closeGoogleRecoveryModal();
 
   Object.keys(profileCache).forEach((k) => delete profileCache[k]);
@@ -1746,10 +1636,6 @@ function resetIdentityScreen() {
   const profileWrap = el("player-profiles-list");
 
   if (profileWrap) profileWrap.innerHTML = "";
-
-  authState.pendingGoogleUser = null;
-
-  authState.pendingToken = null;
 
   applyAdminGating();
 
