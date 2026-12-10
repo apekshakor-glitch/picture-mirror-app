@@ -1,17 +1,27 @@
-"""FastAPI Router for Player Profiles and Game Stats.
-
-Matches the exact contract expected by www/app.js.
-"""
+"""FastAPI Router for Authenticated Player Profiles and Game Stats."""
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import logging
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import Settings, get_settings
+from app.core.security import (
+    clear_session_cookies,
+    require_admin_mutating_player,
+    require_authenticated_mutating_player,
+    require_authenticated_player,
+    require_csrf,
+    revoke_session_token,
+)
 from app.db.session import get_db
 from app.models.game_stat import PlayerGameStat
-from app.models.player import Player, generate_player_id
+from app.models.player import Player
+from app.services.auth_service import has_verified_google_sub
 from app.services.tournament_stats import (
     delete_player_tournament_stats,
     get_all_tournament_stats,
@@ -19,32 +29,10 @@ from app.services.tournament_stats import (
 )
 
 router = APIRouter(prefix="/api/players", tags=["Players & Profiles"])
+logger = logging.getLogger("dariai_picture_mirror.players")
 
 
 # --- Schemas ---
-
-class PlayerLoginRequest(BaseModel):
-    id: Optional[str] = None
-    name: Optional[str] = None
-    deviceToken: Optional[str] = None
-    force: bool = False
-
-
-class PlayerResolveRequest(BaseModel):
-    name: str
-
-
-class PlayerCreateRequest(BaseModel):
-    name: str
-    role: str = "participant"
-    email: Optional[str] = None
-    deviceToken: Optional[str] = None
-
-
-class PlayerLogoutRequest(BaseModel):
-    id: Optional[str] = None
-    deviceToken: Optional[str] = None
-
 
 class PlayerEventRequest(BaseModel):
     playerId: str
@@ -61,8 +49,6 @@ class PlayerRoleRequest(BaseModel):
     playerId: Optional[str] = None
     id: Optional[str] = None
     role: str = "participant"
-    adminPlayerId: Optional[str] = None
-    admin_player_id: Optional[str] = None
 
 
 class PlayerDeleteRequest(BaseModel):
@@ -70,11 +56,48 @@ class PlayerDeleteRequest(BaseModel):
     id: Optional[str] = None
 
 
+def _other_active_admins_exist(db: Session, exclude_player_id: str) -> bool:
+    """Lock admin rows in deterministic order and verify at least one other active admin exists."""
+    q = db.query(Player).filter(Player.role == "admin").order_by(Player.id.asc())
+    if hasattr(q, "with_for_update"):
+        q = q.with_for_update()
+    admins = q.all()
+    return any(
+        getattr(a, "role", None) == "admin"
+        and a.id != exclude_player_id
+        and a.is_active is not False
+        for a in admins
+    )
+
+
+def _gaming_profile_view(player: Player, all_tstats: dict) -> dict:
+    """Return strictly gaming-related profile data (no private email, Google ID, or account info)."""
+    full = player.to_dict(all_tstats)
+    return {
+        "id": full["id"],
+        "name": full["name"],
+        "games": full.get("games", {}),
+        "createdAt": full.get("createdAt"),
+    }
+
+
+def _sanitize_player_view(player: Player, viewer: Player, all_tstats: dict) -> dict:
+    """Return player dictionary, redacting email/googleId for other non-admin viewers."""
+    data = player.to_dict(all_tstats)
+    if viewer.id != player.id and viewer.role != "admin":
+        data["email"] = None
+        data["googleId"] = None
+    return data
+
+
 # --- Endpoints ---
 
 @router.get("")
-def list_players(db: Session = Depends(get_db)):
-    """List all registered players with their games/stats."""
+def list_players(
+    db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
+):
+    """List gaming profiles and stats for all players (no account credentials/emails exposed)."""
     players = (
         db.query(Player)
         .options(joinedload(Player.game_stats))
@@ -82,12 +105,33 @@ def list_players(db: Session = Depends(get_db)):
         .all()
     )
     all_tstats = get_all_tournament_stats(db)
-    return {"players": [p.to_dict(all_tstats) for p in players]}
+    return {"players": [_gaming_profile_view(p, all_tstats) for p in players]}
+
+
+@router.get("/me")
+def get_my_gaming_profile(
+    db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_player),
+):
+    """Return ONLY the currently authenticated player's gaming profile from the verified session."""
+    p = (
+        db.query(Player)
+        .options(joinedload(Player.game_stats))
+        .filter(Player.id == current_player.id)
+        .first()
+    )
+    player_row = p or current_player
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "player": _gaming_profile_view(player_row, all_tstats)}
 
 
 @router.get("/{player_id}")
-def get_player(player_id: str, db: Session = Depends(get_db)):
-    """Fetch player details by ID or Name; auto-provisions if accessed by name."""
+def get_player(
+    player_id: str,
+    db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
+):
+    """Fetch an existing gaming profile by ID or Name (no account credentials/emails exposed)."""
     clean_id = player_id.strip()
     p = (
         db.query(Player)
@@ -102,133 +146,48 @@ def get_player(player_id: str, db: Session = Depends(get_db)):
             .filter(Player.name.ilike(clean_id))
             .first()
         )
-    if not p and clean_id:
-        # Auto-provision player if accessed by new name
-        pid = generate_player_id()
-        p = Player(
-            id=pid,
-            name=clean_id,
-            email=f"{clean_id.lower().replace(' ', '.')}@dari.ai",
-            role="participant",
-        )
-        db.add(p)
-        db.commit()
-        db.refresh(p)
-
-    if p:
-        all_tstats = get_all_tournament_stats(db)
-        return {"ok": True, "player": p.to_dict(all_tstats)}
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown player ID.")
-
-
-@router.post("/login")
-def login_player(payload: PlayerLoginRequest, db: Session = Depends(get_db)):
-    """Sign in as player by ID or Name."""
-    query_id = (payload.id or "").strip()
-    p = None
-    if query_id:
-        p = (
-            db.query(Player)
-            .options(joinedload(Player.game_stats))
-            .filter(Player.id.ilike(query_id))
-            .first()
-        )
-    if not p and payload.name:
-        p = (
-            db.query(Player)
-            .options(joinedload(Player.game_stats))
-            .filter(Player.name.ilike(payload.name.strip()))
-            .first()
-        )
-
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown player ID.")
 
-    if payload.deviceToken:
-        p.device_token = payload.deviceToken
-    p.last_active_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(p)
-
     all_tstats = get_all_tournament_stats(db)
-    return {"ok": True, "status": "ok", "player": p.to_dict(all_tstats)}
-
-
-@router.post("/resolve")
-def resolve_player(payload: PlayerResolveRequest, db: Session = Depends(get_db)):
-    """Finds an existing player by name or auto-provisions a new one."""
-    name = payload.name.strip()
-    if not name:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Name is required.")
-
-    p = (
-        db.query(Player)
-        .options(joinedload(Player.game_stats))
-        .filter(Player.name.ilike(name))
-        .first()
-    )
-    if not p:
-        pid = generate_player_id()
-        p = Player(
-            id=pid,
-            name=name,
-            email=f"{name.lower().replace(' ', '.')}@dari.ai",
-            role="participant",
-        )
-        db.add(p)
-        db.commit()
-        db.refresh(p)
-
-    all_tstats = get_all_tournament_stats(db)
-    return {"ok": True, "player": p.to_dict(all_tstats)}
-
-
-@router.post("/create")
-def create_player(payload: PlayerCreateRequest, db: Session = Depends(get_db)):
-    """Explicitly creates a new player profile."""
-    name = payload.name.strip()
-    if not name:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Name is required.")
-
-    # Self-created players can only be participants; admin role can only be granted in DB or by an existing admin
-    valid_role = "participant"
-    email = payload.email.strip().lower() if payload.email else f"{name.lower().replace(' ', '.')}@dari.ai"
-
-    # Ensure unique email if collision
-    existing = db.query(Player).filter(Player.email == email).first()
-    if existing:
-        email = f"{name.lower().replace(' ', '.')}.{generate_player_id().lower()}@dari.ai"
-
-    p = Player(
-        id=generate_player_id(),
-        name=name,
-        email=email,
-        role=valid_role,
-        device_token=payload.deviceToken,
-    )
-    db.add(p)
-    db.commit()
-    db.refresh(p)
-
-    all_tstats = get_all_tournament_stats(db)
-    return {"ok": True, "player": p.to_dict(all_tstats)}
+    return {"ok": True, "player": _gaming_profile_view(p, all_tstats)}
 
 
 @router.post("/logout")
-def logout_player(payload: Optional[PlayerLogoutRequest] = None):
-    """Acknowledge player logout."""
+def logout_player(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Revoke current session persistently and clear session/CSRF cookies."""
+    session_cookie = request.cookies.get(settings.SESSION_COOKIE_NAME)
+    if session_cookie:
+        require_csrf(request, settings)
+        revoke_session_token(session_cookie, settings, db=db)
+    clear_session_cookies(response, settings)
     return {"ok": True}
 
 
 @router.post("/event")
-def record_event(payload: PlayerEventRequest, db: Session = Depends(get_db)):
-    """Records gameplay event: solo rounds or tournament matches/levels/wins."""
+def record_event(
+    payload: PlayerEventRequest,
+    db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_mutating_player),
+):
+    """Record gameplay event for the authenticated player (or any player when invoked by an admin)."""
     pid = payload.playerId.strip()
     p = db.get(Player, pid)
     if not p:
         p = db.query(Player).filter(Player.id.ilike(pid)).first()
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
+
+    if current_player.id != p.id and current_player.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: You can only record events for your own player profile.",
+        )
 
     game_name = payload.game or "prompt-mirror"
     event_type = (payload.type or "solo").strip().lower()
@@ -237,7 +196,6 @@ def record_event(payload: PlayerEventRequest, db: Session = Depends(get_db)):
         level_num = payload.level or 1
         score_val = max(0, min(100, int(payload.score or 0)))
 
-        # Find or create stat record
         stat = (
             db.query(PlayerGameStat)
             .filter(
@@ -281,32 +239,16 @@ def record_event(payload: PlayerEventRequest, db: Session = Depends(get_db)):
         db.refresh(p)
 
     all_tstats = get_all_tournament_stats(db)
-    return {"ok": True, "player": p.to_dict(all_tstats)}
+    return {"ok": True, "player": _sanitize_player_view(p, current_player, all_tstats)}
 
 
 @router.post("/role")
-def update_role(payload: PlayerRoleRequest, db: Session = Depends(get_db)):
-    """Toggles player role between 'admin' and 'participant'.
-
-    SECURITY: Only an authenticated existing admin can change player roles.
-    """
-    admin_id = (payload.adminPlayerId or payload.admin_player_id or "").strip()
-    if not admin_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Permission denied: An admin ID is required to modify player roles.",
-        )
-
-    admin = db.get(Player, admin_id)
-    if not admin:
-        admin = db.query(Player).filter(Player.id.ilike(admin_id)).first()
-
-    if not admin or admin.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Permission denied: Only an existing admin can change player roles.",
-        )
-
+def update_role(
+    payload: PlayerRoleRequest,
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Toggle player role between 'admin' and 'participant' (authenticated admin session required)."""
     pid = (payload.playerId or payload.id or "").strip()
     if not pid:
         raise HTTPException(
@@ -321,26 +263,106 @@ def update_role(payload: PlayerRoleRequest, db: Session = Depends(get_db)):
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
-    p.role = "admin" if payload.role == "admin" else "participant"
+    target_role = "admin" if payload.role == "admin" else "participant"
+    if p.role == "admin":
+        if target_role != "admin" and p.is_active is not False:
+            if not _other_active_admins_exist(db, p.id):
+                db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Cannot demote the last active administrator.",
+                )
+    else:
+        pq = db.query(Player).filter(Player.id == p.id)
+        if hasattr(pq, "with_for_update"):
+            pq = pq.with_for_update()
+        p = pq.first() or p
+
+    if target_role == "admin" and not has_verified_google_sub(p.google_id):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot promote an unverified account to administrator. Complete Google OAuth verification first.",
+        )
+
+    p.role = target_role
     db.commit()
     db.refresh(p)
 
     all_tstats = get_all_tournament_stats(db)
-    return {"ok": True, "player": p.to_dict(all_tstats)}
+    return {"ok": True, "player": _sanitize_player_view(p, current_admin, all_tstats)}
 
 
 @router.post("/delete")
-def delete_player(payload: PlayerDeleteRequest, db: Session = Depends(get_db)):
-    """Deletes a player profile and associated stats."""
+def delete_player(
+    payload: PlayerDeleteRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    current_player: Player = Depends(require_authenticated_mutating_player),
+):
+    """Delete a player profile (restricted to authenticated admins or the player themselves)."""
     pid = (payload.playerId or payload.id or "").strip()
+    if not pid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Player ID is required.",
+        )
+
     p = db.get(Player, pid)
     if not p:
         p = db.query(Player).filter(Player.id.ilike(pid)).first()
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
-    delete_player_tournament_stats(db, p.id)
-    db.delete(p)
-    db.commit()
-    return {"ok": True}
+    if current_player.role != "admin" and current_player.id != p.id:
+        logger.warning(
+            "Forbidden delete attempt: actor=%s role=%s target=%s",
+            current_player.id,
+            current_player.role,
+            p.id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only admins can delete other player profiles.",
+        )
 
+    if p.role == "admin" and p.is_active is not False and not _other_active_admins_exist(db, p.id):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete the last active administrator.",
+        )
+
+    is_self_delete = current_player.id == p.id
+    try:
+        delete_player_tournament_stats(db, p.id)
+        db.delete(p)
+        db.commit()
+        logger.info(
+            "Deleted player profile: target=%s actor=%s self_delete=%s",
+            p.id,
+            current_player.id,
+            is_self_delete,
+        )
+    except IntegrityError as exc:
+        db.rollback()
+        logger.warning("IntegrityError deleting player %s: %s", p.id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete player profile because dependent records prevented deletion.",
+        ) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("SQLAlchemyError deleting player %s", p.id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database error while deleting player profile.",
+        ) from exc
+
+    if is_self_delete:
+        revoke_session_token(request.cookies.get(settings.SESSION_COOKIE_NAME), settings, db=db)
+        clear_session_cookies(response, settings)
+
+    return {"ok": True, "selfDeleted": is_self_delete}

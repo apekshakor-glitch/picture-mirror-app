@@ -35,3 +35,9 @@ htmlcov/
 # Temporary & documentation
 README.md
 *.log
+*.sql
+*.bak
+*.db
+*.sqlite*
+scratch/
+postgres_data/

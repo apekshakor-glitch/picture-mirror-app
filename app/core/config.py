@@ -5,11 +5,40 @@ Secrets such as database passwords and AWS credentials are never hardcoded.
 """
 
 from functools import lru_cache
+import json
+import os
+import secrets
 from typing import List, Optional, Union
 from urllib.parse import quote_plus, urlsplit, urlunsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_WEAK_SECRET_SUBSTRINGS = (
+    "replace_with",
+    "changeme",
+    "placeholder",
+    "your_secret",
+    "secret_key",
+    "default_secret",
+    "test_secret",
+    "example",
+)
+
+
+def is_strong_session_secret(secret: str) -> bool:
+    """Validate that a production SESSION_SECRET_KEY is sufficiently long, random, and non-placeholder."""
+    clean = (secret or "").strip()
+    if len(clean) < 32:
+        return False
+    lowered = clean.lower()
+    if any(tok in lowered for tok in _WEAK_SECRET_SUBSTRINGS):
+        return False
+    if lowered in {"secret", "password", "admin", "development", "production"}:
+        return False
+    if len(set(clean)) < 10:
+        return False
+    return True
 
 
 class Settings(BaseSettings):
@@ -49,6 +78,82 @@ class Settings(BaseSettings):
     # Security & CORS
     # Accepts comma-separated string (e.g. from env) or list of strings
     CORS_ORIGINS: Union[List[str], str] = []
+
+    # Google OAuth 2.0 & Session Security
+    GOOGLE_CLIENT_ID: str = ""
+    SESSION_SECRET_KEY: str = ""
+    SESSION_TTL_SECONDS: int = 86400
+    SESSION_COOKIE_NAME: str = "dariai_session"
+    CSRF_COOKIE_NAME: str = "dariai_csrf"
+    EMAIL_VERIFICATION_PROVIDER: str = ""
+    _ephemeral_session_secret: str = PrivateAttr(default_factory=lambda: secrets.token_urlsafe(32))
+
+    @field_validator("SESSION_SECRET_KEY", mode="before")
+    @classmethod
+    def extract_session_secret_from_json(cls, v: object) -> str:
+        """Unwrap AWS Secrets Manager JSON payload if key-value secret is injected without :key::."""
+        if v is None:
+            return ""
+        raw = str(v).strip()
+        if raw.startswith("{") and raw.endswith("}"):
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    for candidate in ("SESSION_SECRET_KEY", "session_secret_key", "secret", "value"):
+                        if candidate in parsed and isinstance(parsed[candidate], str):
+                            return parsed[candidate].strip()
+            except Exception:
+                pass
+        return raw
+
+    def get_google_client_id(self) -> str:
+        """Return the trusted Google OAuth Client ID from settings or local config file.
+
+        Database app_settings are intentionally never consulted so stale DB entries
+        cannot override trusted configuration.
+        """
+        cid = (self.GOOGLE_CLIENT_ID or "").strip()
+        if cid and "YOUR_GOOGLE_CLIENT_ID_HERE" not in cid and "your_google_client_id_here" not in cid:
+            return cid
+
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        config_file = os.path.join(base_dir, "google-auth-config.json")
+        if os.path.exists(config_file):
+            try:
+                with open(config_file, "r", encoding="utf-8") as f:
+                    cfg = json.load(f)
+                    val = (cfg.get("client_id") or "").strip()
+                    if val and "YOUR_GOOGLE_CLIENT_ID_HERE" not in val and "your_google_client_id_here" not in val:
+                        return val
+            except Exception:
+                pass
+        return ""
+
+    def get_session_secret(self) -> str:
+        """Return configured HMAC secret; fail closed in production, allow ephemeral only in dev/test."""
+        configured = (self.SESSION_SECRET_KEY or "").strip()
+        if (self.APP_ENV or "").strip().lower() == "production":
+            if not is_strong_session_secret(configured):
+                raise RuntimeError(
+                    "SESSION_SECRET_KEY must be a strong secret (>=32 chars, high entropy) in production."
+                )
+            return configured
+        if configured:
+            return configured
+        return self._ephemeral_session_secret
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> "Settings":
+        """Enforce mandatory SESSION_SECRET_KEY and non-wildcard CORS origins when APP_ENV=production."""
+        if (self.APP_ENV or "").strip().lower() == "production":
+            if not is_strong_session_secret(self.SESSION_SECRET_KEY):
+                raise ValueError(
+                    "Invalid or missing SESSION_SECRET_KEY for production: "
+                    "must be at least 32 characters, non-placeholder, and have >= 10 distinct characters."
+                )
+            if any(origin == "*" for origin in (self.CORS_ORIGINS or [])):
+                raise ValueError("Wildcard CORS_ORIGINS ('*') is not permitted in production.")
+        return self
 
     @field_validator("CORS_ORIGINS", mode="after")
     @classmethod

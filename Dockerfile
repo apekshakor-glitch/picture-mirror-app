@@ -1,10 +1,10 @@
 # ==============================================================================
 # Production Dockerfile for DaRI AI Picture Mirror Backend
 # Optimized for Amazon ECS Fargate and Amazon ECR
-# Base Image: Python 3.12 Slim
+# Base Image: Python 3.12 Slim (Debian 13 Trixie - patched OS libraries, no curl/sasl/ldap/gnutls surface)
 # ==============================================================================
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie
 
 # Prevent Python from writing .pyc files and enable unbuffered logging
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -14,10 +14,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install security updates and lightweight curl utility for container health checks
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# Apply Debian security updates without installing curl (removes cyrus-sasl2/gnutls28/openldap CVEs)
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/*
 
 # Create a non-root system group and user for secure least-privilege execution
 RUN groupadd --system --gid 1001 appuser && \
@@ -42,7 +42,7 @@ EXPOSE 8000
 
 # Container health probe used by Docker daemon and ECS container agent
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)" || exit 1
 
 # Execute entrypoint to run migrations and launch Uvicorn
 ENTRYPOINT ["/app/entrypoint.sh"]

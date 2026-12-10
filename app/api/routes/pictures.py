@@ -10,7 +10,9 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
+from app.core.security import require_authenticated_mutating_player, require_authenticated_player
 from app.db.session import get_db
+from app.models.player import Player
 from app.schemas.picture import PictureCreatePlaceholder, PictureListResponse
 from app.services.picture_service import PictureService
 from app.services.s3_service import S3Service, get_s3_service
@@ -40,6 +42,7 @@ def get_picture_service(
 )
 def list_pictures(
     service: PictureService = Depends(get_picture_service),
+    _current_player: Player = Depends(require_authenticated_player),
 ) -> PictureListResponse:
     """Return placeholder empty list of pictures."""
     items = service.list_pictures()
@@ -62,6 +65,7 @@ def list_pictures(
 def process_picture_placeholder(
     payload: PictureCreatePlaceholder,
     service: PictureService = Depends(get_picture_service),
+    _current_player: Player = Depends(require_authenticated_mutating_player),
 ) -> Dict[str, Any]:
     """Stub endpoint for requesting future picture processing."""
     return service.request_picture_processing(payload)

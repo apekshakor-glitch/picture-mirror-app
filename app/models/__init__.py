@@ -12,6 +12,7 @@ from app.models.picture import Picture
 from app.models.player import Player
 from app.models.result import Result
 from app.models.round import Round
+from app.models.security_state import RevokedSession, UsedGoogleToken
 
 __all__ = [
     "Picture",
@@ -23,4 +24,6 @@ __all__ = [
     "Attempt",
     "Result",
     "Job",
+    "RevokedSession",
+    "UsedGoogleToken",
 ]

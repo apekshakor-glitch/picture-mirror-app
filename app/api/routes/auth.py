@@ -1,319 +1,413 @@
-"""FastAPI Router for Authentication and Admin Key Management.
-
-Matches the exact contract expected by www/app.js.
-"""
+"""FastAPI Router for Verified Google OAuth Authentication, Sessions, and Admin Key Management."""
 
 from datetime import datetime, timezone
-import json
-import os
-import random
-from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
+from app.core.security import (
+    clear_session_cookies,
+    consume_google_token_jti,
+    create_pending_signup_token,
+    enforce_authoritative_email_policy,
+    issue_session_cookies,
+    require_admin_mutating_player,
+    require_admin_player,
+    require_authenticated_player,
+    require_csrf,
+    revoke_session_token,
+    verify_google_id_token,
+    verify_pending_signup_token,
+)
 from app.db.session import get_db
-from app.models.app_setting import AppSetting
 from app.models.player import Player
 from app.services.auth_service import (
-    authenticate_google_user,
-    register_player,
-    get_player_by_email,
-    save_api_key,
-    get_api_key,
     clear_api_key,
+    consume_google_link_code,
+    create_google_link_code,
+    create_verified_google_player,
+    get_api_key,
+    get_player_by_email,
+    get_player_by_google_sub,
+    get_player_by_id,
+    has_verified_google_sub,
+    is_legacy_simulated_google_id,
+    save_api_key,
 )
+from app.services.tournament_stats import get_all_tournament_stats
 
 router = APIRouter(prefix="/api", tags=["Authentication & Admin Keys"])
 
-# In-memory temporary store for email verification codes: email -> {"code": str, "expires": float}
-verification_codes: Dict[str, Dict[str, Any]] = {}
 
+# --- Schemas ---
 
-# --- Pydantic Schemas matching frontend payloads ---
-
-class GoogleAuthRequest(BaseModel):
-    email: str
-    name: Optional[str] = None
-    picture: Optional[str] = None
-    sub: Optional[str] = None
-
-
-class GoogleConfigSaveRequest(BaseModel):
-    clientId: str
+class GoogleCredentialRequest(BaseModel):
+    credential: str
 
 
 class SignupRequest(BaseModel):
-    name: str
-    email: str
-    role: str = "participant"
-    googleId: Optional[str] = None
-    avatar: Optional[str] = None
+    pendingToken: Optional[str] = None
+    credential: Optional[str] = None
     deviceToken: Optional[str] = None
-    openai_api_key: Optional[str] = None
 
 
-class CheckEmailRequest(BaseModel):
-    email: str
+class LinkGoogleRequest(BaseModel):
+    credential: str
+    link_code: str
 
 
-class AuthLoginRequest(BaseModel):
-    email: Optional[str] = None
-    id: Optional[str] = None
-
-
-class SendVerificationRequest(BaseModel):
-    email: str
-
-
-class VerifyCodeRequest(BaseModel):
-    email: str
-    code: str
+class CreateLinkCodeRequest(BaseModel):
+    player_id: str
 
 
 class SaveKeyRequest(BaseModel):
     api_key: str
-    admin_player_id: Optional[str] = None
 
 
 # --- Endpoints ---
 
 @router.get("/auth/google/config")
-def get_google_config(db: Session = Depends(get_db)):
-    """Returns the configured Google OAuth 2.0 Client ID."""
-    client_id = ""
-
-    # 1. Database app_settings
-    setting = db.get(AppSetting, "google_client_id")
-    if setting and setting.value:
-        client_id = setting.value.strip()
-
-    # 2. Environment variable
-    if not client_id or "YOUR_GOOGLE_CLIENT_ID_HERE" in client_id:
-        client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-
-    # 3. Local google-auth-config.json
-    if not client_id or "YOUR_GOOGLE_CLIENT_ID_HERE" in client_id:
-        config_file = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
-            "google-auth-config.json",
-        )
-        if os.path.exists(config_file):
-            try:
-                with open(config_file, "r", encoding="utf-8") as f:
-                    cfg = json.load(f)
-                    val = (cfg.get("client_id") or "").strip()
-                    if val and "YOUR_GOOGLE_CLIENT_ID_HERE" not in val:
-                        client_id = val
-            except Exception:
-                pass
-
-    return {"ok": True, "clientId": client_id}
+def get_google_config(settings: Settings = Depends(get_settings)):
+    """Return the trusted Google OAuth 2.0 Client ID from environment/config (never DB)."""
+    return {"ok": True, "clientId": settings.get_google_client_id()}
 
 
-@router.post("/auth/google/config")
-def save_google_config(payload: GoogleConfigSaveRequest, db: Session = Depends(get_db)):
-    """Saves the Google OAuth 2.0 Client ID to system settings."""
-    cid = payload.clientId.strip()
-    setting = db.get(AppSetting, "google_client_id")
-    if not setting:
-        setting = AppSetting(key="google_client_id", value=cid, is_secret=False)
-        db.add(setting)
-    else:
-        setting.value = cid
-    db.commit()
-
-    # Also sync to google-auth-config.json if possible
-    config_file = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
-        "google-auth-config.json",
+def _session_player_payload(player: Player, all_tstats: dict) -> dict:
+    """Serialize player gaming profile along with server-verified session status flags."""
+    player_dict = player.to_dict(all_tstats)
+    player_dict["googleVerified"] = has_verified_google_sub(player.google_id)
+    player_dict["legacyUnverified"] = is_legacy_simulated_google_id(player.google_id)
+    player_dict["isActive"] = player.is_active is not False
+    player_dict["lastActiveAt"] = (
+        player.last_active_at.timestamp() if player.last_active_at else None
     )
-    try:
-        with open(config_file, "w", encoding="utf-8") as f:
-            json.dump({
-                "client_id": cid,
-                "_instructions": "Replace client_id with your Google Cloud Console OAuth 2.0 Client ID."
-            }, f, indent=2)
-    except Exception:
-        pass
-
-    return {"ok": True, "clientId": cid}
+    return player_dict
 
 
 @router.post("/auth/google")
-def google_auth(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
-    """
-    Google Authentication endpoint:
-    - If email exists in database -> returns player and logs straight into arcade (isNew: false).
-    - If new email -> returns isNew: true and googleUser so frontend prompts for role confirmation.
-    """
-    clean_email = (payload.email or "").strip().lower()
-    if not clean_email or "@" not in clean_email:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A valid Google email address is required.")
+def google_auth(
+    payload: GoogleCredentialRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Authenticate a user using a cryptographically verified Google ID token.
 
-    # 1. Check existing player by email or google_id
-    player = get_player_by_email(db, clean_email)
-    if not player and payload.sub:
-        player = db.query(Player).filter(Player.google_id == payload.sub).first()
+    - Verifies token signature, issuer, audience, expiration, and email_verified=True.
+    - Requires a Google-authoritative email domain unless a real email provider is configured.
+    - Looks up existing users strictly by verified Google subject (sub).
+    - Does NOT auto-link existing unlinked accounts solely by matching email.
+    """
+    expected_client_id = settings.get_google_client_id()
+    idinfo = verify_google_id_token(payload.credential, expected_client_id)
+    enforce_authoritative_email_policy(idinfo, settings)
 
+    sub = str(idinfo["sub"]).strip()
+    clean_email = str(idinfo["email"]).strip().lower()
+    token_name = str(idinfo.get("name") or clean_email.split("@")[0].replace(".", " ").title()).strip()
+    token_picture = str(idinfo.get("picture") or "").strip()
+
+    # 1. Primary lookup strictly by verified Google subject (sub)
+    player = get_player_by_google_sub(db, sub)
     if player:
-        # Existing user -> Update profile info and last active time
-        if payload.sub and not player.google_id:
-            player.google_id = payload.sub
-        if payload.picture and not player.avatar_url:
-            player.avatar_url = payload.picture
-        if payload.name and not player.name:
-            player.name = payload.name
+        if player.is_active is False:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
+        consume_google_token_jti(idinfo, db)
+        if token_picture and not player.avatar_url:
+            player.avatar_url = token_picture
+        if token_name and not player.name:
+            player.name = token_name
+        if clean_email and player.email != clean_email:
+            # Update email only if no other account holds it
+            other = get_player_by_email(db, clean_email)
+            if not other or other.id == player.id:
+                player.email = clean_email
         player.last_active_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(player)
 
+        issue_session_cookies(response, player, settings)
+        all_tstats = get_all_tournament_stats(db)
         return {
             "ok": True,
             "isNew": False,
-            "player": player.to_dict(),
+            "player": _session_player_payload(player, all_tstats),
             "message": f"Welcome back, {player.name}!",
         }
 
-    # 2. First-time Google user -> Prompt for role onboarding
+    # 2. Prevent automatic account linking or takeover by email collision
+    existing_by_email = get_player_by_email(db, clean_email)
+    if existing_by_email:
+        if has_verified_google_sub(existing_by_email.google_id) and existing_by_email.google_id != sub:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This email is already linked to a different Google account.",
+            )
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": (
+                    "An existing account already uses this email without a verified Google ID. "
+                    "Please enter a one-time recovery code from an administrator to link your Google account."
+                ),
+                "recoveryRequired": True,
+                "email": clean_email,
+                "playerName": existing_by_email.name,
+            },
+        )
+
+    # 3. Verified brand-new Google user -> issue signed pending token for onboarding confirmation
+    consume_google_token_jti(idinfo, db)
+    pending_token = create_pending_signup_token(idinfo, settings)
     return {
         "ok": True,
         "isNew": True,
+        "pendingToken": pending_token,
         "googleUser": {
-            "name": payload.name or clean_email.split("@")[0].title(),
+            "name": token_name,
             "email": clean_email,
-            "googleId": payload.sub or f"G-{int(datetime.now().timestamp() * 1000)}",
-            "avatar": payload.picture or "",
+            "avatar": token_picture,
         },
-        "message": "First-time Google user. Please confirm role to complete signup.",
-    }
-
-
-@router.post("/auth/login")
-def auth_login(payload: AuthLoginRequest, db: Session = Depends(get_db)):
-    """Log in using email, player ID (e.g. 'P1234'), or player name."""
-    player = None
-    if payload.email:
-        player = get_player_by_email(db, payload.email.strip().lower())
-    if not player and payload.id:
-        query_id = payload.id.strip()
-        player = db.get(Player, query_id) or db.get(Player, query_id.upper())
-        if not player:
-            player = db.query(Player).filter(Player.name.ilike(query_id)).first()
-
-    if not player:
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"ok": False, "notFound": True, "error": "No account found. Please sign up first."}
-        )
-
-    player.last_active_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(player)
-
-    return {"ok": True, "player": player.to_dict()}
-
-
-@router.post("/auth/check-email")
-def check_email(payload: CheckEmailRequest, db: Session = Depends(get_db)):
-    """Checks whether an email already exists in the database."""
-    player = get_player_by_email(db, payload.email)
-    return {
-        "ok": True,
-        "exists": player is not None,
-        "player": player.to_dict() if player else None,
+        "message": "First-time Google user. Please confirm to complete signup.",
     }
 
 
 @router.post("/auth/signup")
-def signup(payload: SignupRequest, db: Session = Depends(get_db)):
+def signup(
+    payload: SignupRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Complete registration for a verified Google user (strictly as participant).
+
+    Requires either a valid server-issued pendingToken or a raw verified Google ID token.
+    Never trusts client-supplied email, name, role, or sub.
     """
-    Registers a new player profile (strictly as participant).
-    Admins can only be created via database or converted by another admin.
-    """
-    result = register_player(
-        db=db,
-        name=payload.name,
-        email=payload.email,
-        role="participant",  # Enforce participant role on self-registration
-        google_id=payload.googleId,
-        avatar_url=payload.avatar,
-        device_token=payload.deviceToken,
-        openai_api_key=None,
-    )
-    if not result.get("ok"):
+    if payload.pendingToken:
+        claims = verify_pending_signup_token(payload.pendingToken, settings)
+        enforce_authoritative_email_policy(claims, settings)
+        sub = str(claims["sub"]).strip()
+        clean_email = str(claims["email"]).strip().lower()
+        name = str(claims.get("name") or clean_email.split("@")[0]).strip()
+        avatar = str(claims.get("picture") or "").strip() or None
+    elif payload.credential:
+        idinfo = verify_google_id_token(payload.credential, settings.get_google_client_id())
+        enforce_authoritative_email_policy(idinfo, settings)
+        consume_google_token_jti(idinfo, db)
+        sub = str(idinfo["sub"]).strip()
+        clean_email = str(idinfo["email"]).strip().lower()
+        name = str(idinfo.get("name") or clean_email.split("@")[0]).strip()
+        avatar = str(idinfo.get("picture") or "").strip() or None
+    else:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT if "already exists" in result.get("error", "") else status.HTTP_400_BAD_REQUEST,
-            detail=result.get("error"),
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A verified Google credential is required to sign up.",
         )
-    return result
+
+    existing_sub = get_player_by_google_sub(db, sub)
+    if existing_sub:
+        if existing_sub.is_active is False:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Player account is disabled.")
+        issue_session_cookies(response, existing_sub, settings)
+        all_tstats = get_all_tournament_stats(db)
+        return {"ok": True, "isNew": False, "player": _session_player_payload(existing_sub, all_tstats)}
+
+    if get_player_by_email(db, clean_email):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An existing account already uses this email. Secure account linking is required.",
+        )
+
+    player = create_verified_google_player(
+        db=db,
+        sub=sub,
+        email=clean_email,
+        name=name,
+        avatar_url=avatar,
+        device_token=payload.deviceToken,
+    )
+    issue_session_cookies(response, player, settings)
+    all_tstats = get_all_tournament_stats(db)
+    return {"ok": True, "player": _session_player_payload(player, all_tstats)}
 
 
-@router.post("/auth/send-verification")
-def send_verification(payload: SendVerificationRequest):
-    """Generates an email verification code."""
-    email = payload.email.strip().lower()
-    if not email or "@" not in email:
-        raise HTTPException(status_code=400, detail="Please enter a valid email address.")
-    code = str(random.randint(100000, 999999))
-    verification_codes[email] = {
-        "code": code,
-        "expires": datetime.now().timestamp() + 600,
-    }
+@router.post("/auth/link-google")
+def link_google_account(
+    payload: LinkGoogleRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Securely bind a verified Google sub to a pre-existing unlinked account using a one-time code."""
+    idinfo = verify_google_id_token(payload.credential, settings.get_google_client_id())
+    enforce_authoritative_email_policy(idinfo, settings)
+    consume_google_token_jti(idinfo, db, check_only=True)
+
+    sub = str(idinfo["sub"]).strip()
+    clean_email = str(idinfo["email"]).strip().lower()
+
+    if get_player_by_google_sub(db, sub):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This Google account is already linked to a player profile.",
+        )
+
+    player = consume_google_link_code(
+        db=db,
+        raw_code=payload.link_code,
+        verified_email=clean_email,
+        verified_sub=sub,
+    )
+    if not player:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid, expired, or mismatched account-linking code.",
+        )
+
+    consume_google_token_jti(idinfo, db)
+    issue_session_cookies(response, player, settings)
+    all_tstats = get_all_tournament_stats(db)
     return {
         "ok": True,
-        "code": code,
-        "message": f"Verification code generated for {email}",
+        "player": _session_player_payload(player, all_tstats),
+        "message": "Google account linked successfully.",
     }
 
 
-@router.post("/auth/verify-code")
-def verify_code(payload: VerifyCodeRequest):
-    """Verifies a 6-digit email confirmation code."""
-    email = payload.email.strip().lower()
-    code = payload.code.strip()
-    record = verification_codes.get(email)
-    if not record:
-        raise HTTPException(status_code=400, detail="No verification code found. Please request a new code.")
-    if datetime.now().timestamp() > record["expires"]:
-        verification_codes.pop(email, None)
-        raise HTTPException(status_code=400, detail="Verification code has expired. Please request a new code.")
-    if record["code"] != code:
-        raise HTTPException(status_code=400, detail="Invalid verification code. Please check and try again.")
-    return {"ok": True, "verified": True}
+@router.post("/auth/link-code")
+def generate_link_code_endpoint(
+    payload: CreateLinkCodeRequest,
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Admin-only endpoint to issue a single-use Google account-linking code for an existing unlinked player."""
+    target = get_player_by_id(db, payload.player_id)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target player not found.")
+    if has_verified_google_sub(target.google_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Target player is already linked to a verified Google account.",
+        )
+    code = create_google_link_code(db, target_player=target, created_by_admin=current_admin)
+    return {
+        "ok": True,
+        "player_id": target.id,
+        "email": target.email,
+        "expires_in": 900,
+        "link_code": code,
+    }
+
+
+def _account_summary(player: Player) -> dict:
+    """Serialize account identity & verification metadata for the Vault account panel."""
+    return {
+        "id": player.id,
+        "name": player.name,
+        "email": player.email,
+        "role": player.role,
+        "avatar": player.avatar_url,
+        "authProvider": player.auth_provider,
+        "googleVerified": has_verified_google_sub(player.google_id),
+        "legacyUnverified": is_legacy_simulated_google_id(player.google_id),
+        "isActive": player.is_active is not False,
+        "createdAt": player.created_at.timestamp() if player.created_at else None,
+        "lastActiveAt": player.last_active_at.timestamp() if player.last_active_at else None,
+    }
+
+
+@router.get("/auth/me")
+def get_me(
+    db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_player),
+):
+    """Return the currently authenticated player's profile from the verified session cookie."""
+    current_player.last_active_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(current_player)
+    all_tstats = get_all_tournament_stats(db)
+    player_dict = _session_player_payload(current_player, all_tstats)
+    return {"ok": True, "player": player_dict, "account": _account_summary(current_player)}
+
+
+@router.get("/account/me")
+def get_account_me(
+    current_player: Player = Depends(require_authenticated_player),
+):
+    """Return only the authenticated user's own account identity & verification status."""
+    return {"ok": True, "account": _account_summary(current_player)}
+
+
+@router.get("/account/users")
+def list_registered_accounts(
+    db: Session = Depends(get_db),
+    _current_admin: Player = Depends(require_admin_player),
+):
+    """Admin-only endpoint listing registered user accounts for Vault management."""
+    users = db.query(Player).order_by(Player.name.asc()).all()
+    return {"ok": True, "users": [_account_summary(u) for u in users]}
+
+
+@router.post("/auth/logout")
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Revoke current session token persistently and clear session/CSRF cookies."""
+    session_cookie = request.cookies.get(settings.SESSION_COOKIE_NAME)
+    if session_cookie:
+        require_csrf(request, settings)
+        revoke_session_token(session_cookie, settings, db=db)
+    clear_session_cookies(response, settings)
+    return {"ok": True}
 
 
 @router.get("/key")
-def get_key(db: Session = Depends(get_db)):
-    """Retrieves whether an OpenAI API Key exists in the database for the application."""
+def get_key(
+    db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
+):
+    """Retrieve whether an OpenAI API Key exists (requires authenticated session)."""
     return get_api_key(db)
 
 
 @router.post("/key")
-def store_key(payload: SaveKeyRequest, db: Session = Depends(get_db)):
-    """Stores the OpenAI API Key in the database (restricted to admin)."""
+def store_key(
+    payload: SaveKeyRequest,
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Store the OpenAI API Key in the database (strictly restricted to authenticated admins)."""
     result = save_api_key(
         db=db,
         api_key=payload.api_key,
-        admin_player_id=payload.admin_player_id,
+        admin_player=current_admin,
     )
     if not result.get("ok"):
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN if "Permission denied" in result.get("error", "") else status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=result.get("error"),
         )
     return result
 
 
 @router.post("/key/clear")
-def clear_key_endpoint(admin_player_id: Optional[str] = None, db: Session = Depends(get_db)):
-    """Clears the stored OpenAI API Key from the database (strictly restricted to admins)."""
-    result = clear_api_key(db=db, admin_player_id=admin_player_id)
+def clear_key_endpoint(
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Clear the stored OpenAI API Key from the database (strictly restricted to authenticated admins)."""
+    result = clear_api_key(db=db, admin_player=current_admin)
     if not result.get("ok"):
-        error_msg = result.get("error", "Failed to clear API key.")
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN if "Permission denied" in error_msg else status.HTTP_400_BAD_REQUEST,
-            detail=error_msg,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result.get("error", "Failed to clear API key."),
         )
     return result

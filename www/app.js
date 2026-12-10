@@ -10,6 +10,31 @@
 
 const GOOGLE_CLIENT_ID_OVERRIDE = "YOUR_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com";
 
+function getCsrfToken() {
+  const m = document.cookie.match(/(?:^|;\s*)dariai_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+const _nativeFetch = window.fetch.bind(window);
+window.fetch = function (resource, init) {
+  const url = typeof resource === "string" ? resource : (resource && resource.url) || "";
+  if (url.startsWith("/api/")) {
+    const opts = Object.assign({}, init);
+    opts.credentials = "same-origin";
+    const method = (opts.method || "GET").toUpperCase();
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+      const headers = new Headers(opts.headers || {});
+      const csrf = getCsrfToken();
+      if (csrf && !headers.has("X-CSRF-Token")) {
+        headers.set("X-CSRF-Token", csrf);
+      }
+      opts.headers = headers;
+    }
+    return _nativeFetch(resource, opts);
+  }
+  return _nativeFetch(resource, init);
+};
+
 
 
 // Prompt Mirror - client-side game logic.
@@ -686,6 +711,8 @@ const identity = {
 
   role: null, // "participant" | "admin"
 
+  googleVerified: false,
+
   avatar: null,
 
   authProvider: null,
@@ -794,6 +821,8 @@ function updateIdentityBadge() {
 
   const badge = el("identity-badge");
 
+  const bottomNav = el("mobile-bottom-nav");
+
   const wingsWelcome = el("wings-welcome");
 
   const wingsSubtitleDefault = el("wings-subtitle-default");
@@ -801,6 +830,8 @@ function updateIdentityBadge() {
   if (!identity.id) {
 
     badge.hidden = true;
+
+    if (bottomNav) bottomNav.hidden = true;
 
     wingsWelcome.hidden = true;
 
@@ -815,6 +846,8 @@ function updateIdentityBadge() {
 
 
   badge.hidden = false;
+
+  if (bottomNav) bottomNav.hidden = false;
 
   el("identity-badge-name").textContent = identity.name;
 
@@ -850,11 +883,21 @@ function updateIdentityBadge() {
 
 // needs to run once per identity rather than on every screen change.
 
+function isVerifiedAdmin() {
+
+  return Boolean(identity.id && identity.role === "admin" && identity.googleVerified === true);
+
+}
+
 function applyAdminGating() {
 
   const isAdmin = identity.role === "admin";
 
+  const showVaultNav = isVerifiedAdmin();
+
   if (el("btn-change-key")) el("btn-change-key").hidden = !isAdmin;
+
+  if (el("bottom-nav-vault")) el("bottom-nav-vault").hidden = !showVaultNav;
 
   if (el("bottom-nav-setup")) el("bottom-nav-setup").hidden = !isAdmin;
 
@@ -876,6 +919,8 @@ function applyAdminGating() {
 
 function applyIdentity(player) {
 
+  const previousId = identity.id;
+
   identity.id = player.id;
 
   identity.name = player.name;
@@ -884,9 +929,17 @@ function applyIdentity(player) {
 
   identity.role = player.role === "admin" ? "admin" : "participant";
 
+  identity.googleVerified = player.googleVerified === true;
+
   identity.avatar = player.avatar || null;
 
   identity.authProvider = player.authProvider || null;
+
+  if (previousId !== player.id) {
+    Object.keys(profileCache).forEach((k) => delete profileCache[k]);
+    const profileWrap = el("player-profiles-list");
+    if (profileWrap) profileWrap.innerHTML = "";
+  }
 
   saveIdentityToStorage();
 
@@ -910,27 +963,45 @@ function startHeartbeat() {
 
     try {
 
-      const res = await fetch("/api/players/login", {
+      const res = await fetch("/api/auth/me");
 
-        method: "POST",
+      if (res.status === 401 || res.status === 403) {
 
-        headers: { "Content-Type": "application/json" },
+        handleSignedOutElsewhere();
 
-        body: JSON.stringify({ id: identity.id, deviceToken: getDeviceToken(), force: false }),
+        return;
 
-      });
+      }
 
       const data = await res.json();
 
-      if (!data.ok || data.status !== "ok") {
+      if (!data.ok || !data.player) {
 
         handleSignedOutElsewhere();
+
+      } else {
+
+        const nextRole = data.player.role === "admin" ? "admin" : "participant";
+
+        const nextVerified = data.player.googleVerified === true;
+
+        if (identity.role !== nextRole || identity.googleVerified !== nextVerified) {
+
+          identity.role = nextRole;
+
+          identity.googleVerified = nextVerified;
+
+          updateIdentityBadge();
+
+          applyAdminGating();
+
+        }
 
       }
 
     } catch (e) {
 
-      // A dropped request is not a takeover - just try again next tick.
+      // A dropped request is not a session revocation - just try again next tick.
 
     }
 
@@ -966,6 +1037,8 @@ function handleSignedOutElsewhere() {
 
   identity.role = null;
 
+  identity.googleVerified = false;
+
   clearIdentityStorage();
 
   updateIdentityBadge();
@@ -993,6 +1066,10 @@ function handleSignedOutElsewhere() {
 const authState = {
 
   pendingGoogleUser: null,
+
+  pendingToken: null,
+
+  pendingRecoveryCredential: null,
 
   googleClientId: (typeof GOOGLE_CLIENT_ID_OVERRIDE !== "undefined" && !GOOGLE_CLIENT_ID_OVERRIDE.includes("YOUR_GOOGLE_CLIENT_ID_HERE"))
 
@@ -1058,44 +1135,6 @@ function showAuthToast(title, body, type = "info") {
 
 async function checkOAuthRedirectParams() {
   const params = new URLSearchParams(window.location.search);
-  if (params.has("auth_player")) {
-    try {
-      const player = JSON.parse(decodeURIComponent(params.get("auth_player")));
-      applyIdentity(player);
-      showAuthToast("Google Sign-In Successful", `Welcome back, ${player.name}!`, "success");
-      await proceedAfterAuth();
-      refreshPlayerNameDatalist();
-    } catch (e) {
-      console.error("Could not parse auth_player:", e);
-    }
-    window.history.replaceState({}, document.title, window.location.pathname);
-    return true;
-  }
-  if (params.has("auth_new_google")) {
-    try {
-      const pending = JSON.parse(decodeURIComponent(params.get("auth_new_google")));
-      authState.pendingGoogleUser = pending;
-      showScreen("identity");
-      const modal = el("modal-google-onboarding");
-      if (modal) {
-        el("google-onboard-name").textContent = pending.name;
-        el("google-onboard-email").textContent = pending.email;
-        const avatar = el("google-avatar-display");
-        if (avatar) {
-          if (pending.avatar) {
-            avatar.innerHTML = `<img src="${pending.avatar}" alt="Avatar">`;
-          } else {
-            avatar.textContent = (pending.name[0] || "G").toUpperCase();
-          }
-        }
-        modal.hidden = false;
-      }
-    } catch (e) {
-      console.error("Could not parse auth_new_google:", e);
-    }
-    window.history.replaceState({}, document.title, window.location.pathname);
-    return true;
-  }
   if (params.has("auth_error")) {
     const err = decodeURIComponent(params.get("auth_error"));
     showAuthToast("Google Authentication Failed", err, "error");
@@ -1105,9 +1144,22 @@ async function checkOAuthRedirectParams() {
   return false;
 }
 
-function initGoogleAuth() {
+async function loadServerApiKey() {
+  try {
+    const res = await fetch("/api/key");
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (data.has_key && data.api_key) {
+      state.apiKey = data.api_key;
+      return true;
+    }
+  } catch (e) {
+    // ignore
+  }
+  return false;
+}
 
-  // Load Google Client ID from server or override
+function initGoogleAuth() {
 
   fetch("/api/auth/google/config")
 
@@ -1126,10 +1178,6 @@ function initGoogleAuth() {
       if (cid && !cid.includes("YOUR_GOOGLE_CLIENT_ID_HERE")) {
 
         authState.googleClientId = cid;
-
-        const inp = el("input-oauth-client-id");
-
-        if (inp) inp.value = cid;
 
         setupGoogleGIS(cid);
 
@@ -1159,154 +1207,6 @@ function initGoogleAuth() {
 
 
 
-  const toggleCfg = el("btn-toggle-oauth-config");
-
-  if (toggleCfg) {
-
-    toggleCfg.addEventListener("click", () => {
-
-      const drawer = el("oauth-config-drawer");
-
-      if (drawer) drawer.hidden = !drawer.hidden;
-
-    });
-
-  }
-
-
-
-  const saveCfg = el("btn-save-oauth-client-id");
-
-  if (saveCfg) {
-
-    saveCfg.addEventListener("click", async () => {
-
-      const val = (el("input-oauth-client-id").value || "").trim();
-
-      try {
-
-        const res = await fetch("/api/auth/google/config", {
-
-          method: "POST",
-
-          headers: { "Content-Type": "application/json" },
-
-          body: JSON.stringify({ clientId: val })
-
-        });
-
-        const data = await res.json();
-
-        const msg = el("oauth-config-msg");
-
-        if (msg) {
-
-          msg.hidden = false;
-
-          msg.textContent = "Google Client ID saved! " + (val ? "Initializing Google Sign-In..." : "");
-
-          msg.style.color = "#3fae94";
-
-        }
-
-        if (val) {
-
-          authState.googleClientId = val;
-
-          setupGoogleGIS(val);
-
-        }
-
-      } catch (e) {
-
-        alert("Failed to save: " + e.message);
-
-      }
-
-    });
-
-  }
-
-
-
-  // Google Account sign-in trigger
-
-  const simCustom = el("btn-google-sim-custom-signin");
-
-  const simInput = el("input-google-sim-email");
-
-  const handleCustomGoogleSubmit = () => {
-
-    let raw = (el("input-google-sim-email").value || "").trim();
-
-    if (!raw) {
-
-      alert("Please enter your Google email address.");
-
-      return;
-
-    }
-
-    let email = raw;
-
-    if (!email.includes("@")) {
-
-      email = email.toLowerCase().replace(/[^a-z0-9.]/g, "") + "@gmail.com";
-
-    }
-
-    const username = email.split("@")[0].replace(/[._-]/g, " ");
-
-    const formattedName = username.replace(/\b\w/g, (l) => l.toUpperCase());
-
-    processGoogleUser({
-
-      name: formattedName,
-
-      email: email.toLowerCase(),
-
-      sub: "google-" + Math.abs(email.split("").reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a; }, 0)),
-
-      picture: ""
-
-    });
-
-    el("modal-google-simulator").hidden = true;
-
-  };
-
-
-
-  if (simCustom) simCustom.addEventListener("click", handleCustomGoogleSubmit);
-
-  if (simInput) {
-
-    simInput.addEventListener("keydown", (e) => {
-
-      if (e.key === "Enter") handleCustomGoogleSubmit();
-
-    });
-
-  }
-
-
-
-  const closeSim = el("btn-close-google-simulator");
-
-  if (closeSim) {
-
-    closeSim.addEventListener("click", () => {
-
-      el("modal-google-simulator").hidden = true;
-
-    });
-
-  }
-
-
-
-  // First-time Google onboarding modal completion
-
   const btnGoogleComplete = el("btn-google-complete-signup");
 
   if (btnGoogleComplete) {
@@ -1315,19 +1215,25 @@ function initGoogleAuth() {
 
   }
 
+  const btnRecoveryComplete = el("btn-google-complete-recovery");
+  if (btnRecoveryComplete) {
+    btnRecoveryComplete.addEventListener("click", finishGoogleRecovery);
+  }
 
+  const btnRecoveryClose = el("btn-close-google-recovery");
+  if (btnRecoveryClose) {
+    btnRecoveryClose.addEventListener("click", closeGoogleRecoveryModal);
+  }
 
-  document.querySelectorAll("#google-role-picker .level-btn").forEach((b) => {
-
-    b.addEventListener("click", () => {
-
-      document.querySelectorAll("#google-role-picker .level-btn").forEach((x) => x.classList.remove("active"));
-
-      b.classList.add("active");
-
+  const recoveryInput = el("input-google-recovery-code");
+  if (recoveryInput) {
+    recoveryInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        finishGoogleRecovery();
+      }
     });
-
-  });
+  }
 
 }
 
@@ -1425,45 +1331,23 @@ function handleGoogleButtonClick() {
 
     try {
 
-      google.accounts.id.prompt((notification) => {
-
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-
-          const sim = el("modal-google-simulator");
-
-          if (sim) sim.hidden = false;
-
-        }
-
-      });
-
-      setTimeout(() => {
-
-        const sim = el("modal-google-simulator");
-
-        const gsiRendered = el("google-gsi-container") && el("google-gsi-container").children.length > 0;
-
-        if (!gsiRendered && sim && sim.hidden) {
-
-          sim.hidden = false;
-
-        }
-
-      }, 800);
+      google.accounts.id.prompt();
 
       return;
 
     } catch (e) {
 
-      console.warn("Google prompt error, opening email fallback:", e);
+      console.warn("Google prompt error:", e);
 
     }
 
   }
 
-  const sim = el("modal-google-simulator");
-
-  if (sim) sim.hidden = false;
+  showAuthToast(
+    "Google Sign-In Unavailable",
+    "Google Identity Services is still loading or blocked. Please reload and allow accounts.google.com.",
+    "error"
+  );
 
 }
 
@@ -1471,57 +1355,21 @@ function handleGoogleButtonClick() {
 
 function handleGoogleCredentialResponse(response) {
 
-  try {
+  if (!response || !response.credential) {
 
-    const payload = decodeJwtResponse(response.credential);
+    showAuthToast("Google Sign-In Error", "Missing signed Google credential.", "error");
 
-    processGoogleUser({
-
-      name: payload.name || payload.email.split("@")[0],
-
-      email: payload.email,
-
-      sub: payload.sub,
-
-      picture: payload.picture || ""
-
-    });
-
-  } catch (e) {
-
-    showAuthToast("Google Sign-In Error", "Could not parse Google credential.", "error");
+    return;
 
   }
 
-}
-
-
-
-function decodeJwtResponse(token) {
-
-  const base64Url = token.split(".")[1];
-
-  const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-
-  const jsonPayload = decodeURIComponent(
-
-    atob(base64)
-
-      .split("")
-
-      .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-
-      .join("")
-
-  );
-
-  return JSON.parse(jsonPayload);
+  processGoogleCredential(response.credential);
 
 }
 
 
 
-async function processGoogleUser(googleUser) {
+async function processGoogleCredential(credential) {
 
   try {
 
@@ -1531,7 +1379,7 @@ async function processGoogleUser(googleUser) {
 
       headers: { "Content-Type": "application/json" },
 
-      body: JSON.stringify(googleUser)
+      body: JSON.stringify({ credential })
 
     });
 
@@ -1539,9 +1387,26 @@ async function processGoogleUser(googleUser) {
 
 
 
-    if (!data.ok) {
+    if (!res.ok || !data.ok) {
 
-      showAuthToast("Sign-In Failed", data.error || "Unable to sign in with Google", "error");
+      if (res.status === 409 && data.recoveryRequired) {
+        authState.pendingRecoveryCredential = credential;
+        const recoveryModal = el("modal-google-recovery");
+        if (recoveryModal) {
+          if (el("google-recovery-name")) el("google-recovery-name").textContent = data.playerName || "Existing Account";
+          if (el("google-recovery-email")) el("google-recovery-email").textContent = data.email || "";
+          if (el("input-google-recovery-code")) el("input-google-recovery-code").value = "";
+          if (el("google-recovery-error")) {
+            el("google-recovery-error").textContent = "";
+            el("google-recovery-error").hidden = true;
+          }
+          recoveryModal.hidden = false;
+          if (el("input-google-recovery-code")) el("input-google-recovery-code").focus();
+          return;
+        }
+      }
+
+      showAuthToast("Sign-In Failed", data.detail || data.error || "Unable to sign in with Google.", "error");
 
       return;
 
@@ -1551,13 +1416,21 @@ async function processGoogleUser(googleUser) {
 
     if (!data.isNew && data.player) {
 
-      // User has logged in already! Log straight in
-
       showAuthToast("Google Sign-In Successful", `Welcome back, ${data.player.name}!`, "success");
 
       applyIdentity(data.player);
 
-      showScreen("wings");
+      const hasKey = await loadServerApiKey();
+
+      if (!hasKey && identity.role === "admin") {
+
+        showScreen("setup");
+
+      } else {
+
+        showScreen("wings");
+
+      }
 
       refreshPlayerNameDatalist();
 
@@ -1567,11 +1440,21 @@ async function processGoogleUser(googleUser) {
 
 
 
-    // First time logging in with Google -> prompt to confirm role & finish signup
+    // First time logging in with verified Google account -> confirm onboarding
 
-    authState.pendingGoogleUser = data.googleUser || googleUser;
+    authState.pendingToken = data.pendingToken || null;
+
+    authState.pendingGoogleUser = data.googleUser || null;
 
     const modal = el("modal-google-onboarding");
+
+    if (!modal || !authState.pendingGoogleUser || !authState.pendingToken) {
+
+      showAuthToast("Sign-In Error", "Incomplete Google onboarding response.", "error");
+
+      return;
+
+    }
 
     el("google-onboard-name").textContent = authState.pendingGoogleUser.name;
 
@@ -1603,12 +1486,7 @@ async function processGoogleUser(googleUser) {
 
 async function finishGoogleSignup() {
 
-  if (!authState.pendingGoogleUser) return;
-
-  // All new Google signups start strictly as participant; admin role can only be assigned via DB or an existing admin
-  const role = "participant";
-
-
+  if (!authState.pendingToken) return;
 
   try {
 
@@ -1620,15 +1498,7 @@ async function finishGoogleSignup() {
 
       body: JSON.stringify({
 
-        name: authState.pendingGoogleUser.name,
-
-        email: authState.pendingGoogleUser.email,
-
-        role: role,
-
-        googleId: authState.pendingGoogleUser.googleId,
-
-        avatar: authState.pendingGoogleUser.avatar,
+        pendingToken: authState.pendingToken,
 
         deviceToken: getDeviceToken()
 
@@ -1638,7 +1508,7 @@ async function finishGoogleSignup() {
 
     const data = await res.json();
 
-    if (!data.ok) throw new Error(data.error || data.detail || "Could not save profile.");
+    if (!res.ok || !data.ok) throw new Error(data.error || data.detail || "Could not save profile.");
 
 
 
@@ -1646,9 +1516,13 @@ async function finishGoogleSignup() {
 
     authState.pendingGoogleUser = null;
 
+    authState.pendingToken = null;
+
     showAuthToast("Welcome to DaRI AI!", `Profile registered for ${data.player.name}.`, "success");
 
     applyIdentity(data.player);
+
+    await loadServerApiKey();
 
     showScreen("wings");
 
@@ -1672,266 +1546,86 @@ async function finishGoogleSignup() {
 
 
 
+function closeGoogleRecoveryModal() {
+  if (el("modal-google-recovery")) el("modal-google-recovery").hidden = true;
+  if (el("input-google-recovery-code")) el("input-google-recovery-code").value = "";
+  if (el("google-recovery-error")) {
+    el("google-recovery-error").textContent = "";
+    el("google-recovery-error").hidden = true;
+  }
+  authState.pendingRecoveryCredential = null;
+}
+
+async function finishGoogleRecovery() {
+  const errEl = el("google-recovery-error");
+  const codeInput = el("input-google-recovery-code");
+  const linkCode = (codeInput ? codeInput.value : "").trim();
+
+  if (!authState.pendingRecoveryCredential) {
+    showAuthToast("Recovery Expired", "Please click Sign in with Google again.", "error");
+    closeGoogleRecoveryModal();
+    return;
+  }
+
+  if (!linkCode) {
+    if (errEl) {
+      errEl.textContent = "Please enter the one-time recovery code provided by an administrator.";
+      errEl.hidden = false;
+    }
+    return;
+  }
+
+  if (errEl) errEl.hidden = true;
+
+  try {
+    const res = await fetch("/api/auth/link-google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        credential: authState.pendingRecoveryCredential,
+        link_code: linkCode
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok || !data.player) {
+      throw new Error(data.detail || data.error || `Recovery failed (HTTP ${res.status}).`);
+    }
+
+    closeGoogleRecoveryModal();
+    showAuthToast("Account Recovered", `Google account verified and linked for ${data.player.name}.`, "success");
+    applyIdentity(data.player);
+    const hasKey = await loadServerApiKey();
+    if (!hasKey && identity.role === "admin") {
+      showScreen("setup");
+    } else {
+      showScreen("wings");
+    }
+    refreshPlayerNameDatalist();
+  } catch (e) {
+    if (errEl) {
+      errEl.textContent = e.message || "Could not link Google account.";
+      errEl.hidden = false;
+    }
+  }
+}
+
 function resetIdentityScreen() {
-
-  if (el("input-identity-search")) el("input-identity-search").value = "";
-
-  if (el("input-identity-new-name")) el("input-identity-new-name").value = "";
-
-  if (el("identity-notice")) el("identity-notice").hidden = true;
-
-  if (el("identity-error")) el("identity-error").hidden = true;
-
-  if (el("identity-create-error")) el("identity-create-error").hidden = true;
-
-  if (el("identity-takeover-block")) el("identity-takeover-block").hidden = true;
 
   if (el("modal-google-onboarding")) el("modal-google-onboarding").hidden = true;
 
-  if (el("modal-google-simulator")) el("modal-google-simulator").hidden = true;
+  closeGoogleRecoveryModal();
 
-  document.querySelectorAll("#identity-role-picker .level-btn").forEach((b) => {
+  Object.keys(profileCache).forEach((k) => delete profileCache[k]);
 
-    b.classList.toggle("active", b.dataset.role === "participant");
+  const profileWrap = el("player-profiles-list");
 
-  });
+  if (profileWrap) profileWrap.innerHTML = "";
 
   authState.pendingGoogleUser = null;
 
+  authState.pendingToken = null;
+
   applyAdminGating();
-
-  pendingLoginId = null;
-
-}
-
-
-
-let pendingLoginId = null;
-
-
-
-async function attemptIdentityLogin() {
-
-  const errEl = el("identity-error");
-
-  const noticeEl = el("identity-notice");
-
-  if (errEl) errEl.hidden = true;
-
-  if (noticeEl) noticeEl.hidden = true;
-
-  if (el("identity-takeover-block")) el("identity-takeover-block").hidden = true;
-
-  const nameOrId = (el("input-identity-search").value || "").trim();
-
-  if (!nameOrId) {
-
-    if (errEl) {
-
-      errEl.textContent = "Enter your name or player ID, or create a new profile below.";
-
-      errEl.hidden = false;
-
-    }
-
-    return;
-
-  }
-
-  const player = await findExistingPlayerByNameOrId(nameOrId);
-
-  if (!player) {
-
-    if (el("input-identity-new-name")) el("input-identity-new-name").value = nameOrId;
-
-    if (noticeEl) {
-
-      noticeEl.textContent = "No profile found with that name or ID — create one below.";
-
-      noticeEl.hidden = false;
-
-    }
-
-    return;
-
-  }
-
-  await loginAsPlayer(player.id, false);
-
-}
-
-
-
-async function findExistingPlayerByNameOrId(nameOrId) {
-
-  const trimmed = (nameOrId || "").trim();
-
-  if (!trimmed) return null;
-
-  if (looksLikePlayerId(trimmed)) {
-
-    const byId = await lookupPlayerById(trimmed);
-
-    if (byId) return byId;
-
-  }
-
-  try {
-
-    const res = await fetch("/api/players");
-
-    if (!res.ok) throw new Error("HTTP " + res.status);
-
-    const data = await res.json();
-
-    const key = trimmed.toLowerCase();
-
-    return (data.players || []).find((p) => (p.name || "").trim().toLowerCase() === key || (p.email || "").trim().toLowerCase() === key) || null;
-
-  } catch (e) {
-
-    return null;
-
-  }
-
-}
-
-
-
-async function loginAsPlayer(playerId, force) {
-
-  const errEl = el("identity-error") || el("login-error");
-
-  if (errEl) errEl.hidden = true;
-
-  let data;
-
-  try {
-
-    const res = await fetch("/api/players/login", {
-
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({ id: playerId, deviceToken: getDeviceToken(), force: !!force }),
-
-    });
-
-    data = await res.json();
-
-  } catch (e) {
-
-    if (errEl) {
-
-      errEl.textContent = "Couldn't reach the server. Try again.";
-
-      errEl.hidden = false;
-
-    }
-
-    return;
-
-  }
-
-  if (!data.ok) {
-
-    if (errEl) {
-
-      errEl.textContent = data.error || "Couldn't sign in.";
-
-      errEl.hidden = false;
-
-    }
-
-    return;
-
-  }
-
-  if (data.status === "locked") {
-
-    pendingLoginId = playerId;
-
-    if (el("identity-takeover-block")) el("identity-takeover-block").hidden = false;
-
-    return;
-
-  }
-
-  if (el("identity-takeover-block")) el("identity-takeover-block").hidden = true;
-
-  resetIdentityScreen();
-
-  applyIdentity(data.player);
-
-  showScreen("wings");
-
-  refreshPlayerNameDatalist();
-
-}
-
-
-
-async function createIdentity() {
-
-  const errEl = el("identity-create-error") || el("signup-error");
-
-  if (errEl) errEl.hidden = true;
-
-  const name = (el("input-identity-new-name").value || "").trim();
-
-  if (!name) {
-
-    if (errEl) {
-
-      errEl.textContent = "Enter a name for your profile.";
-
-      errEl.hidden = false;
-
-    }
-
-    return;
-
-  }
-
-  // All self-created profiles start strictly as participant; admin role can only be assigned via DB or an existing admin
-  const role = "participant";
-
-  try {
-
-    const res = await fetch("/api/players/create", {
-
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({ name, role, deviceToken: getDeviceToken() }),
-
-    });
-
-    const data = await res.json();
-
-    if (!data.ok) throw new Error(data.error || "Could not create profile.");
-
-    resetIdentityScreen();
-
-    applyIdentity(data.player);
-
-    showScreen("wings");
-
-    refreshPlayerNameDatalist();
-
-  } catch (e) {
-
-    if (errEl) {
-
-      errEl.textContent = e.message;
-
-      errEl.hidden = false;
-
-    }
-
-  }
 
 }
 
@@ -1941,25 +1635,19 @@ async function switchPlayer() {
 
   stopHeartbeat();
 
-  if (identity.id) {
+  try {
 
-    try {
+    await fetch("/api/auth/logout", {
 
-      await fetch("/api/players/logout", {
+      method: "POST",
 
-        method: "POST",
+      headers: { "Content-Type": "application/json" }
 
-        headers: { "Content-Type": "application/json" },
+    });
 
-        body: JSON.stringify({ id: identity.id, deviceToken: getDeviceToken() }),
+  } catch (e) {
 
-      });
-
-    } catch (e) {
-
-      // best-effort
-
-    }
+    // best-effort
 
   }
 
@@ -1971,9 +1659,13 @@ async function switchPlayer() {
 
   identity.role = null;
 
+  identity.googleVerified = false;
+
   identity.avatar = null;
 
   identity.authProvider = null;
+
+  state.apiKey = null;
 
   clearIdentityStorage();
 
@@ -1987,33 +1679,33 @@ async function switchPlayer() {
 
 
 
-// Resumes whoever was signed in on this device last time, or displays login screen.
+// Resumes an active verified backend session cookie, or displays Google sign-in.
 
 async function resumeIdentityOrPrompt() {
 
-  const saved = loadIdentityFromStorage();
+  try {
 
-  if (saved && saved.id) {
+    const res = await fetch("/api/auth/me");
 
-    try {
-
-      const res = await fetch("/api/players/login", {
-
-        method: "POST",
-
-        headers: { "Content-Type": "application/json" },
-
-        body: JSON.stringify({ id: saved.id, deviceToken: getDeviceToken(), force: false }),
-
-      });
+    if (res.ok) {
 
       const data = await res.json();
 
-      if (data.ok && (data.status === "ok" || !data.status) && data.player) {
+      if (data.ok && data.player) {
 
         applyIdentity(data.player);
 
-        showScreen("wings");
+        const hasKey = await loadServerApiKey();
+
+        if (!hasKey && identity.role === "admin") {
+
+          showScreen("setup");
+
+        } else {
+
+          showScreen("wings");
+
+        }
 
         refreshPlayerNameDatalist();
 
@@ -2021,11 +1713,11 @@ async function resumeIdentityOrPrompt() {
 
       }
 
-    } catch (e) {
-
-      // fall through to the login screen
-
     }
+
+  } catch (e) {
+
+    // fall through to login screen
 
   }
 
@@ -2167,6 +1859,12 @@ function showScreen(name) {
   const isAdmin = identity.role === "admin";
   if (el("btn-change-key")) {
     el("btn-change-key").hidden = !isAdmin || name === "setup" || name === "identity";
+  }
+  if (el("mobile-bottom-nav")) {
+    el("mobile-bottom-nav").hidden = !identity.id || name === "identity";
+  }
+  if (el("bottom-nav-vault")) {
+    el("bottom-nav-vault").hidden = !isVerifiedAdmin();
   }
   if (el("bottom-nav-setup")) {
     el("bottom-nav-setup").hidden = !isAdmin;
@@ -2803,23 +2501,21 @@ async function resolvePlayerProfile(nameOrId) {
 
   try {
 
-    const res = await fetch("/api/players/resolve", {
+    const res = await fetch("/api/players");
 
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({ name: trimmed }),
-
-    });
+    if (!res.ok) return null;
 
     const data = await res.json();
 
-    if (data.ok && data.player) {
+    const match = (data.players || []).find(
+      (p) => (p.id || "").trim().toLowerCase() === key || (p.name || "").trim().toLowerCase() === key
+    );
 
-      profileCache[key] = data.player;
+    if (match) {
 
-      return data.player;
+      profileCache[key] = match;
+
+      return match;
 
     }
 
@@ -2830,71 +2526,6 @@ async function resolvePlayerProfile(nameOrId) {
   }
 
   return null;
-
-}
-
-
-
-async function createNewProfile() {
-
-  const nameInput = el("input-new-profile-name");
-  if (!nameInput) return;
-
-  const name = nameInput.value.trim();
-
-  const errEl = el("create-profile-error");
-
-  if (errEl) errEl.hidden = true;
-
-  if (el("new-profile-result")) el("new-profile-result").hidden = true;
-
-  if (!name) {
-
-    errEl.textContent = "Enter a name for the new profile.";
-
-    errEl.hidden = false;
-
-    return;
-
-  }
-
-  try {
-
-    const res = await fetch("/api/players/create", {
-
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({ name }),
-
-    });
-
-    const data = await res.json();
-
-    if (!data.ok) throw new Error(data.error || "Could not create profile.");
-
-    profileCache[data.player.id.toLowerCase()] = data.player;
-
-    el("new-profile-id").textContent = data.player.id;
-
-    el("new-profile-name").textContent = `for ${data.player.name} — use this ID instead of your name when you play.`;
-
-    el("new-profile-result").hidden = false;
-
-    nameInput.value = "";
-
-    refreshPlayerNameDatalist();
-
-    renderPlayerProfiles();
-
-  } catch (e) {
-
-    errEl.textContent = e.message;
-
-    errEl.hidden = false;
-
-  }
 
 }
 
@@ -3400,165 +3031,68 @@ function buildProfileGameBlock(label, g, gameRankings, playerId) {
 
 
 
-// Removes a profile the person no longer wants (a typo, a duplicate made
+function buildProfileGamingSummary(games) {
+  const entries = Object.values(games || {});
+  let totalSoloPlayed = 0;
+  let totalMatchesPlayed = 0;
+  let totalMatchesWon = 0;
+  let totalTournamentsPlayed = 0;
+  let totalTournamentsWon = 0;
+  let highestScore = 0;
 
-// by mistake, a one-off test) - server-side deletion needs no
+  entries.forEach((g) => {
+    if (!g) return;
+    const solo = g.solo || {};
+    const t = g.tournament || {};
+    totalSoloPlayed += Number(solo.played || 0);
+    highestScore = Math.max(highestScore, Number(solo.bestScore || 0));
+    totalTournamentsPlayed += Number(t.tournamentsPlayed || 0);
+    totalTournamentsWon += Number(t.tournamentsWon || 0);
+    totalMatchesPlayed += Number(t.matchesPlayed || 0);
+    totalMatchesWon += Number(t.matchesWon || 0);
+  });
 
-// confirmation of its own, so this is the only guard against an accidental
+  const totalGamesPlayed = totalSoloPlayed + totalMatchesPlayed;
+  const achievements = [];
+  if (totalGamesPlayed >= 1) achievements.push("First Game");
+  if (totalGamesPlayed >= 10) achievements.push("Arcade Regular");
+  if (highestScore >= 80) achievements.push("Sharp Eye (80+)");
+  if (totalTournamentsPlayed >= 1) achievements.push("Competitor");
+  if (totalTournamentsWon >= 1) achievements.push("Tournament Champion");
 
-// click. Also purges any cached resolution pointing at the deleted id, so
+  const achievementsText = achievements.length ? achievements.join(" · ") : "None yet";
 
-// a name that gets typed again later doesn't quietly resolve back to a
-
-// profile that no longer exists (resolvePlayerProfile() would otherwise
-
-// keep serving that stale cached object for the rest of the page's life).
-
-async function deletePlayerProfile(id, name) {
-
-  const ok = window.confirm(`Delete the profile "${name}" (ID ${id}) and all its saved stats? This can't be undone.`);
-
-  if (!ok) return;
-
-  try {
-
-    const res = await fetch("/api/players/delete", {
-
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({ playerId: id }),
-
-    });
-
-    const data = await res.json();
-
-    if (!data.ok) throw new Error(data.error || "Could not delete profile.");
-
-    Object.keys(profileCache).forEach((key) => {
-
-      if (profileCache[key] && profileCache[key].id === id) delete profileCache[key];
-
-    });
-
-    refreshPlayerNameDatalist();
-
-    renderPlayerProfiles();
-
-  } catch (e) {
-
-    window.alert("Could not delete profile: " + e.message);
-
-  }
-
+  return (
+    `<div class="profile-game-block">` +
+      `<div class="profile-game-label">Career Overview</div>` +
+      `<div class="profile-stat-row"><span>Total games played</span><span>${totalGamesPlayed}</span></div>` +
+      `<div class="profile-stat-row"><span>Highest solo score</span><span>${highestScore}</span></div>` +
+      `<div class="profile-stat-row"><span>Tournaments won / played</span><span>${totalTournamentsWon} / ${totalTournamentsPlayed}</span></div>` +
+      `<div class="profile-stat-row"><span>Achievements</span><span>${escapeHtml(achievementsText)}</span></div>` +
+    `</div>`
+  );
 }
-
 
 
 function buildProfileCard(p, rankings) {
-
   const card = document.createElement("div");
-
   card.className = "profile-card";
-
   const games = p.games || {};
 
-  const isAdmin = p.role === "admin";
-  const isViewerAdmin = identity.role === "admin";
-  const roleToggleHtml = isViewerAdmin
-    ? `<button type="button" class="link-btn profile-role-toggle-btn" title="Change this player's role">${isAdmin ? "Make participant" : "Make admin"}</button>`
-    : "";
-
   card.innerHTML =
-
     `<div class="profile-card-top">` +
-
       `<div>` +
-
-        `<div class="profile-card-name">${escapeHtml(p.name)} ` +
-
-          `<span class="identity-badge-role${isAdmin ? " role-admin" : ""}">${isAdmin ? "Dari Admin" : "Dari Participant"}</span>` +
-
-        `</div>` +
-
-        `<div class="profile-card-id">ID: ${escapeHtml(p.id)}</div>` +
-
+        `<div class="profile-card-name">${escapeHtml(p.name)}</div>` +
+        `<div class="profile-card-id">Player ID: ${escapeHtml(p.id)}</div>` +
       `</div>` +
-
-      `<div class="profile-card-actions">` +
-
-        roleToggleHtml +
-
-        `<button type="button" class="link-btn profile-delete-btn" title="Delete this profile">Delete</button>` +
-
-      `</div>` +
-
     `</div>` +
-
+    buildProfileGamingSummary(games) +
     buildProfileGameBlock("Prompt Mirror", games[GAME_PROMPT_MIRROR], rankings[GAME_PROMPT_MIRROR], p.id) +
-
     buildProfileGameBlock("Emoji Charades", games[GAME_EMOJI_CHARADES], rankings[GAME_EMOJI_CHARADES], p.id) +
-
     buildProfileGameBlock("Code Mirror", games[GAME_CODE_MIRROR], rankings[GAME_CODE_MIRROR], p.id) +
-
     buildProfileGameBlock("Prompt Repair Shop", games[GAME_PROMPT_REPAIR], rankings[GAME_PROMPT_REPAIR], p.id);
 
-  card.querySelector(".profile-delete-btn").addEventListener("click", () => deletePlayerProfile(p.id, p.name));
-
-  const roleToggleBtn = card.querySelector(".profile-role-toggle-btn");
-  if (roleToggleBtn) {
-    roleToggleBtn.addEventListener("click", () => toggleProfileRole(p.id, isAdmin ? "participant" : "admin"));
-  }
-
   return card;
-
-}
-
-
-
-// Only an existing admin can promote or demote other players.
-async function toggleProfileRole(id, newRole) {
-
-  if (identity.role !== "admin") {
-    window.alert("Permission denied: Only an admin can change player roles.");
-    return;
-  }
-
-  try {
-
-    const res = await fetch("/api/players/role", {
-
-      method: "POST",
-
-      headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({ playerId: id, role: newRole, adminPlayerId: identity.id }),
-
-    });
-
-    const data = await res.json();
-
-    if (!res.ok || !data.ok) throw new Error(data.detail || data.error || "Could not update role.");
-
-    if (identity.id === id) {
-
-      identity.role = newRole;
-
-      updateIdentityBadge();
-
-      applyAdminGating();
-
-    }
-
-    renderPlayerProfiles();
-
-  } catch (e) {
-
-    window.alert("Could not update role: " + e.message);
-
-  }
-
 }
 
 
@@ -3573,47 +3107,28 @@ async function renderPlayerProfiles() {
 
   try {
 
-    const res = await fetch("/api/players");
+    const res = await fetch("/api/players/me", {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
 
-    const players = data.players || [];
-
-    if (!players.length) {
-
-      wrap.innerHTML = '<p class="muted">No players yet — play a solo round or a tournament to start building profiles.</p>';
-
-      return;
-
+    if (!res.ok || !data.ok || !data.player) {
+      throw new Error(data.detail || data.error || `HTTP ${res.status}`);
     }
 
-    // Ranking only makes sense once there's someone to compare against -
-
-    // computeGameRankings naturally no-ops down to empty maps (so
-
-    // rankBadge() shows nothing) when there's only one profile.
-
-    const rankings = {
-
-      [GAME_PROMPT_MIRROR]: computeGameRankings(players, GAME_PROMPT_MIRROR),
-
-      [GAME_EMOJI_CHARADES]: computeGameRankings(players, GAME_EMOJI_CHARADES),
-
-      [GAME_CODE_MIRROR]: computeGameRankings(players, GAME_CODE_MIRROR),
-
-      [GAME_PROMPT_REPAIR]: computeGameRankings(players, GAME_PROMPT_REPAIR),
-
-    };
+    const mePlayer = data.player;
 
     wrap.innerHTML = "";
 
-    players.forEach((p) => wrap.appendChild(buildProfileCard(p, rankings)));
+    wrap.appendChild(buildProfileCard(mePlayer, {}));
 
   } catch (e) {
 
-    console.error("[DaRI Arcade] Could not load player profiles:", e);
+    console.error("[DaRI Arcade] Could not load My Player Profile:", e);
 
-    wrap.innerHTML = '<p class="error">Could not load player profiles (' + escapeHtml(e && e.message ? e.message : 'network error') + ').</p>';
+    wrap.innerHTML = '<p class="error">Could not load your player profile (' + escapeHtml(e && e.message ? e.message : 'network error') + ').</p>';
 
   }
 
@@ -3642,14 +3157,6 @@ async function init() {
   }
 
   if (el("btn-view-profiles")) el("btn-view-profiles").addEventListener("click", renderPlayerProfiles);
-
-  if (el("btn-create-profile")) el("btn-create-profile").addEventListener("click", createNewProfile);
-
-  if (el("input-new-profile-name")) {
-    el("input-new-profile-name").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") createNewProfile();
-    });
-  }
 
   el("btn-save-key").addEventListener("click", saveApiKey);
 
@@ -3832,8 +3339,15 @@ async function init() {
 
     btn.addEventListener("click", () => {
 
+      if (!identity.id) return;
+
       const navTarget = btn.dataset.nav;
       if (navTarget) {
+        if (navTarget === "vault") {
+          if (!isVerifiedAdmin()) return;
+          window.location.href = "challenges.html";
+          return;
+        }
         if (navTarget === "setup" && identity.role !== "admin") {
           return;
         }
@@ -3985,52 +3499,6 @@ async function init() {
 
 
 
-  if (el("btn-identity-continue")) el("btn-identity-continue").addEventListener("click", attemptIdentityLogin);
-
-  if (el("input-identity-search")) {
-
-    el("input-identity-search").addEventListener("keydown", (e) => {
-
-      if (e.key === "Enter") attemptIdentityLogin();
-
-    });
-
-  }
-
-  if (el("btn-identity-takeover")) {
-
-    el("btn-identity-takeover").addEventListener("click", () => {
-
-      if (pendingLoginId) loginAsPlayer(pendingLoginId, true);
-
-    });
-
-  }
-
-  if (el("btn-identity-create")) el("btn-identity-create").addEventListener("click", createIdentity);
-
-  if (el("input-identity-new-name")) {
-
-    el("input-identity-new-name").addEventListener("keydown", (e) => {
-
-      if (e.key === "Enter") createIdentity();
-
-    });
-
-  }
-
-  document.querySelectorAll("#identity-role-picker .level-btn").forEach((b) => {
-
-    b.addEventListener("click", () => {
-
-      document.querySelectorAll("#identity-role-picker .level-btn").forEach((x) => x.classList.remove("active"));
-
-      b.classList.add("active");
-
-    });
-
-  });
-
   if (el("btn-switch-player")) el("btn-switch-player").addEventListener("click", switchPlayer);
 
 
@@ -4045,35 +3513,11 @@ async function init() {
 
 
 
-  // Check if returning from Google OAuth redirect flow with tokens
-
   const handledOAuth = await checkOAuthRedirectParams();
 
   if (!handledOAuth) {
 
-    try {
-
-      const res = await fetch("/api/key");
-
-      const data = await res.json();
-
-      if (data.has_key) {
-        state.apiKey = data.api_key;
-        await resumeIdentityOrPrompt();
-      } else {
-        if (identity.role === "admin") {
-          showScreen("setup");
-        } else {
-          await resumeIdentityOrPrompt();
-        }
-      }
-    } catch (e) {
-      if (identity.role === "admin") {
-        showScreen("setup");
-      } else {
-        await resumeIdentityOrPrompt();
-      }
-    }
+    await resumeIdentityOrPrompt();
 
   }
 
@@ -4125,7 +3569,7 @@ async function saveApiKey() {
 
       headers: { "Content-Type": "application/json" },
 
-      body: JSON.stringify({ api_key: key, admin_player_id: identity.id }),
+      body: JSON.stringify({ api_key: key }),
 
     });
 
@@ -5612,6 +5056,18 @@ async function generateBracket() {
 
 
   await resolveTournamentPlayers(tstate.players);
+
+  const unresolved = tstate.players.filter((p) => !p.profileId);
+
+  if (unresolved.length > 0) {
+
+    errEl.textContent = `Player "${unresolved[0].name}" has not signed in with Google yet. Every entrant must sign in with Google first.`;
+
+    errEl.hidden = false;
+
+    return;
+
+  }
 
   const dupe = findDuplicateProfilePlayers(tstate.players);
 

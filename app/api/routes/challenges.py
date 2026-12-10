@@ -23,8 +23,14 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.security import (
+    require_admin_mutating_player,
+    require_authenticated_mutating_player,
+    require_authenticated_player,
+)
 from app.db.session import get_db
 from app.models.challenge import Challenge
+from app.models.player import Player
 from app.services.s3_service import S3Service, get_s3_service
 
 logger = logging.getLogger("dariai_picture_mirror.challenges")
@@ -107,6 +113,7 @@ def get_next_challenge(
     theme: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     s3_service: S3Service = Depends(get_s3_service),
+    _current_player: Player = Depends(require_authenticated_player),
 ) -> Dict[str, Any]:
     """Retrieve an existing challenge image from S3 if NOT used in the last 24 hours.
 
@@ -194,6 +201,7 @@ def upload_challenge_image(
     payload: ChallengeUploadRequest,
     db: Session = Depends(get_db),
     s3_service: S3Service = Depends(get_s3_service),
+    _current_player: Player = Depends(require_authenticated_mutating_player),
 ) -> Dict[str, Any]:
     """Upload a newly generated challenge image to private S3 and index in database.
 
@@ -299,6 +307,7 @@ def get_challenge_image(
     challenge_id: uuid.UUID,
     db: Session = Depends(get_db),
     s3_service: S3Service = Depends(get_s3_service),
+    _current_player: Player = Depends(require_authenticated_player),
 ):
     """Serve the challenge image bytes from private S3 with cache control."""
     challenge = db.get(Challenge, challenge_id)
@@ -349,6 +358,7 @@ def delete_challenge(
     challenge_id: uuid.UUID,
     db: Session = Depends(get_db),
     s3_service: S3Service = Depends(get_s3_service),
+    _current_admin: Player = Depends(require_admin_mutating_player),
 ) -> Dict[str, Any]:
     """Remove a specific challenge image from the dataset (S3 and database)."""
     challenge = db.get(Challenge, challenge_id)
@@ -376,6 +386,7 @@ def bulk_delete_challenges(
     exclude_theme: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     s3_service: S3Service = Depends(get_s3_service),
+    _current_admin: Player = Depends(require_admin_mutating_player),
 ) -> Dict[str, Any]:
     """Bulk-remove challenge images from the dataset (e.g., all 24h cooldown or mismatched-theme images).
 
@@ -436,6 +447,7 @@ def list_challenges(
     limit: int = Query(50, ge=1, le=200),
     theme: Optional[str] = Query(None),
     db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
 ) -> Dict[str, Any]:
     """List active stored challenges and their 24-hour reuse eligibility status."""
     now = datetime.now(timezone.utc)

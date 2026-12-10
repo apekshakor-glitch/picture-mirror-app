@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DaRI AI &mdash; Challenge Image Vault</title>
+<title>DaRI AI &mdash; Vault &amp; Account</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <style>
   :root {
@@ -118,6 +118,123 @@
     max-width: 1200px;
     margin: 30px auto;
     padding: 0 20px;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid rgba(216,157,58,0.18);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+    margin-bottom: 24px;
+  }
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid rgba(216,157,58,0.12);
+    padding-bottom: 12px;
+  }
+  .panel-header h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--accent-bright);
+  }
+  .panel-header p {
+    margin: 4px 0 0;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .account-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .account-field {
+    background: var(--surface-2);
+    border: 1px solid rgba(216,157,58,0.14);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .account-field-label {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .account-field-value {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-word;
+  }
+  .pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .pill-verified {
+    background: rgba(51, 214, 166, 0.16);
+    color: var(--accent-2);
+    border: 1px solid rgba(51, 214, 166, 0.4);
+  }
+  .pill-unlinked {
+    background: rgba(255, 180, 84, 0.16);
+    color: var(--warn);
+    border: 1px solid rgba(255, 180, 84, 0.4);
+  }
+  .pill-admin {
+    background: rgba(51, 214, 166, 0.18);
+    color: var(--accent-2);
+  }
+  .pill-participant {
+    background: rgba(216, 157, 58, 0.18);
+    color: var(--accent-bright);
+  }
+  .user-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .user-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface-2);
+    border: 1px solid rgba(216,157,58,0.14);
+    border-radius: 10px;
+    padding: 12px 16px;
+  }
+  .user-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .user-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.98rem;
+  }
+  .user-meta {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .user-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .stats-bar {
     display: grid;
@@ -334,73 +451,127 @@
   <a href="/" class="brand">
     <img src="img/dari-logo-icon.png" alt="DaRI AI" class="brand-logo">
     <div class="brand-text">
-      <h1>DaRI AI Challenge Vault</h1>
-      <p>S3 Stored Challenge Images &amp; 24h Lifecycle</p>
+      <h1>DaRI AI Vault</h1>
+      <p>Account Management &amp; S3 Challenge Image Vault</p>
     </div>
   </a>
   <div class="header-actions">
-    <button class="btn" id="btn-refresh" onclick="loadChallenges()">↻ Refresh</button>
+    <button class="btn" id="btn-refresh" onclick="loadVault()">↻ Refresh</button>
     <a href="/" class="btn btn-primary">🎮 Play Arcade</a>
   </div>
 </header>
 
 <main>
-  <div class="stats-bar">
-    <div class="stat-card">
-      <div class="stat-label">Total Stored Challenges</div>
-      <div class="stat-val" id="stat-total">--</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Eligible for Reuse (&gt; 24h)</div>
-      <div class="stat-val" id="stat-reusable" style="color: var(--accent-2);">--</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Cooling Down (&lt; 24h)</div>
-      <div class="stat-val" id="stat-waiting" style="color: var(--warn);">--</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">Target S3 Bucket</div>
-      <div class="stat-val" style="font-size: 1rem; color: var(--text); font-family: monospace; margin-top: 8px;">
-        dari-ai-picture-mirror-dev
-      </div>
-    </div>
-  </div>
-
-  <div class="toolbar">
-    <div class="toolbar-group">
-      <label for="filter-status" style="font-size: 0.82rem; color: var(--muted);">Filter:</label>
-      <select id="filter-status" class="select-control" onchange="renderGrid()">
-        <option value="all">All Statuses</option>
-        <option value="cooldown">24h Cooldown Only</option>
-        <option value="reusable">Ready to Reuse Only</option>
-      </select>
-      <select id="filter-theme" class="select-control" onchange="renderGrid()">
-        <option value="all">All Themes</option>
-      </select>
-    </div>
-    <div class="toolbar-group">
-      <button class="btn btn-danger" id="btn-clear-cooldown" onclick="bulkRemove('cooldown')">🧹 Remove 24h Cooldown Images</button>
-      <button class="btn btn-danger" id="btn-clear-all" onclick="bulkRemove('all')">🗑 Remove All Visible</button>
-    </div>
-  </div>
-
   <div id="status-banner" class="status-banner"></div>
 
-  <div class="section-title">
-    <span>Stored Challenge Images</span>
-    <span id="cutoff-info" style="font-size: 0.82rem; color: var(--muted); font-weight: normal;"></span>
-  </div>
+  <!-- Unauthenticated prompt -->
+  <section id="vault-signin-prompt" class="panel" style="display: none; text-align: center;">
+    <h2>Sign In Required</h2>
+    <p style="color: var(--muted); margin-bottom: 16px;">Please sign in with your Google account on the Arcade page to view your account details and Vault.</p>
+    <a href="/" class="btn btn-primary">Sign in with Google &rarr;</a>
+  </section>
 
-  <div id="loader" class="loader">Loading challenges from S3 and RDS...</div>
-  <div id="grid" class="grid" style="display: none;"></div>
-  <div id="empty-state" class="empty-state" style="display: none;">
-    <h3>No challenge images found</h3>
-    <p>Play a round of Prompt Mirror in the arcade to generate and save your first challenge image to S3!</p>
+  <!-- My Account Section (visible to authenticated users) -->
+  <section id="account-section" class="panel" style="display: none;">
+    <div class="panel-header">
+      <div>
+        <h2>My Account</h2>
+        <p>Verified Google login identity and account management.</p>
+      </div>
+      <div class="toolbar-group">
+        <button class="btn btn-sm" id="btn-vault-logout" onclick="logoutCurrentAccount()">Sign Out</button>
+        <button class="btn btn-danger btn-sm" id="btn-delete-my-account" onclick="deleteAccount(currentAccount.id, currentAccount.name)">🗑 Delete My Account</button>
+      </div>
+    </div>
+    <div class="account-grid" id="my-account-grid"></div>
+  </section>
+
+  <!-- Registered Users Management (Admin Only) -->
+  <section id="admin-users-section" class="panel" style="display: none;">
+    <div class="panel-header">
+      <div>
+        <h2>Registered Users Management</h2>
+        <p>Administrator controls to manage registered user roles and accounts.</p>
+      </div>
+      <span class="pill pill-admin" id="admin-users-count">0 Users</span>
+    </div>
+    <div id="admin-recovery-box" style="display:none; margin-bottom:14px; padding:14px 16px; border-radius:10px; border:1px solid rgba(216,157,58,0.45); background:rgba(216,157,58,0.08);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+        <strong id="admin-recovery-title" style="color:var(--accent,#d89d3a);">One-Time Recovery Code</strong>
+        <button type="button" class="btn btn-sm" id="btn-dismiss-recovery-box">Dismiss</button>
+      </div>
+      <div id="admin-recovery-meta" style="font-size:0.86rem; color:var(--muted); margin-bottom:8px;"></div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <code id="admin-recovery-code" class="mono" style="padding:8px 12px; border-radius:8px; background:rgba(0,0,0,0.38); border:1px solid rgba(255,255,255,0.12); font-size:0.95rem; user-select:all;"></code>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-copy-recovery-code">Copy Code</button>
+      </div>
+    </div>
+    <div id="admin-users-list" class="user-list"></div>
+  </section>
+
+  <!-- S3 Challenge Vault Section -->
+  <div id="challenge-vault-section" style="display: none;">
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">Total Stored Challenges</div>
+        <div class="stat-val" id="stat-total">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Eligible for Reuse (&gt; 24h)</div>
+        <div class="stat-val" id="stat-reusable" style="color: var(--accent-2);">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Cooling Down (&lt; 24h)</div>
+        <div class="stat-val" id="stat-waiting" style="color: var(--warn);">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Target S3 Bucket</div>
+        <div class="stat-val" style="font-size: 1rem; color: var(--text); font-family: monospace; margin-top: 8px;">
+          dari-ai-picture-mirror-dev
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <label for="filter-status" style="font-size: 0.82rem; color: var(--muted);">Filter:</label>
+        <select id="filter-status" class="select-control" onchange="renderGrid()">
+          <option value="all">All Statuses</option>
+          <option value="cooldown">24h Cooldown Only</option>
+          <option value="reusable">Ready to Reuse Only</option>
+        </select>
+        <select id="filter-theme" class="select-control" onchange="renderGrid()">
+          <option value="all">All Themes</option>
+        </select>
+      </div>
+      <div class="toolbar-group" id="challenge-admin-toolbar" style="display: none;">
+        <button class="btn btn-danger" id="btn-clear-cooldown" onclick="bulkRemove('cooldown')">🧹 Remove 24h Cooldown Images</button>
+        <button class="btn btn-danger" id="btn-clear-all" onclick="bulkRemove('all')">🗑 Remove All Visible</button>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>Stored Challenge Images</span>
+      <span id="cutoff-info" style="font-size: 0.82rem; color: var(--muted); font-weight: normal;"></span>
+    </div>
+
+    <div id="loader" class="loader">Loading challenges from S3 and RDS...</div>
+    <div id="grid" class="grid" style="display: none;"></div>
+    <div id="empty-state" class="empty-state" style="display: none;">
+      <h3>No challenge images found</h3>
+      <p>Play a round of Prompt Mirror in the arcade to generate and save your first challenge image to S3!</p>
+    </div>
   </div>
 </main>
 
 <script>
 let allChallenges = [];
+let currentAccount = null;
+
+function getCsrfToken() {
+  const m = document.cookie.match(/(?:^|;\s*)dariai_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
 
 function showBanner(msg, isError = false) {
   const banner = document.getElementById("status-banner");
@@ -410,7 +581,265 @@ function showBanner(msg, isError = false) {
     if (banner.textContent === msg) {
       banner.className = "status-banner";
     }
-  }, 5000);
+  }, 6000);
+}
+
+function formatTimestamp(ts) {
+  if (!ts) return "—";
+  return new Date(ts * 1000).toLocaleString();
+}
+
+async function loadVault() {
+  const promptEl = document.getElementById("vault-signin-prompt");
+  const accountEl = document.getElementById("account-section");
+  const adminUsersEl = document.getElementById("admin-users-section");
+  const challengeSection = document.getElementById("challenge-vault-section");
+
+  promptEl.style.display = "none";
+  accountEl.style.display = "none";
+  adminUsersEl.style.display = "none";
+  challengeSection.style.display = "none";
+
+  try {
+    const meRes = await fetch("/api/account/me", { credentials: "same-origin" });
+    if (meRes.status === 401) {
+      currentAccount = null;
+      promptEl.style.display = "block";
+      return;
+    }
+    const meData = await meRes.json().catch(() => ({}));
+    if (!meRes.ok || !meData.ok || !meData.account) {
+      throw new Error(meData.detail || meData.error || `HTTP ${meRes.status}`);
+    }
+
+    currentAccount = meData.account;
+    renderMyAccount(currentAccount);
+    accountEl.style.display = "block";
+    challengeSection.style.display = "block";
+
+    const isAdmin = currentAccount.role === "admin";
+    document.getElementById("challenge-admin-toolbar").style.display = isAdmin ? "flex" : "none";
+
+    if (isAdmin) {
+      await loadRegisteredUsers();
+      adminUsersEl.style.display = "block";
+    }
+
+    await loadChallenges();
+  } catch (err) {
+    showBanner("Failed to load Vault: " + err.message, true);
+  }
+}
+
+function renderMyAccount(acc) {
+  const isAdmin = acc.role === "admin";
+  const roleLabel = isAdmin ? "Dari Admin" : "Dari Participant";
+  const roleClass = isAdmin ? "pill pill-admin" : "pill pill-participant";
+  const verBadge = acc.googleVerified
+    ? `<span class="pill pill-verified">✓ Google OAuth Verified</span>`
+    : `<span class="pill pill-unlinked">${acc.legacyUnverified ? "Legacy Placeholder — Not Verified" : "Unlinked — Recovery Required"}</span>`;
+
+  document.getElementById("my-account-grid").innerHTML = `
+    <div class="account-field">
+      <div class="account-field-label">Name &amp; Player ID</div>
+      <div class="account-field-value">${escapeHtml(acc.name)} <span class="mono">(${escapeHtml(acc.id)})</span></div>
+    </div>
+    <div class="account-field">
+      <div class="account-field-label">Verified Google Email</div>
+      <div class="account-field-value">${escapeHtml(acc.email || "—")}</div>
+    </div>
+    <div class="account-field">
+      <div class="account-field-label">Verification Status</div>
+      <div class="account-field-value">${verBadge}</div>
+    </div>
+    <div class="account-field">
+      <div class="account-field-label">Account Role</div>
+      <div class="account-field-value"><span class="${roleClass}">${roleLabel}</span></div>
+    </div>
+    <div class="account-field">
+      <div class="account-field-label">Auth Provider</div>
+      <div class="account-field-value">${escapeHtml((acc.authProvider || "google").toUpperCase())}</div>
+    </div>
+    <div class="account-field">
+      <div class="account-field-label">Created</div>
+      <div class="account-field-value">${escapeHtml(formatTimestamp(acc.createdAt))}</div>
+    </div>
+  `;
+}
+
+async function loadRegisteredUsers() {
+  const listEl = document.getElementById("admin-users-list");
+  const countEl = document.getElementById("admin-users-count");
+  listEl.innerHTML = `<div style="color: var(--muted);">Loading registered accounts...</div>`;
+
+  const res = await fetch("/api/account/users", { credentials: "same-origin" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    listEl.innerHTML = `<div style="color: var(--danger);">${escapeHtml(data.detail || data.error || "Could not load users.")}</div>`;
+    return;
+  }
+
+  const users = data.users || [];
+  countEl.textContent = `${users.length} User${users.length === 1 ? "" : "s"}`;
+  if (!users.length) {
+    listEl.innerHTML = `<div style="color: var(--muted);">No registered users found.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = "";
+  users.forEach((u) => {
+    const isAdmin = u.role === "admin";
+    const isSelf = currentAccount && currentAccount.id === u.id;
+    const isVerified = Boolean(u.googleVerified);
+    const nextRole = isAdmin ? "participant" : "admin";
+    const verText = isVerified
+      ? "✓ Google Verified"
+      : (u.legacyUnverified ? "Legacy ID — Not Verified" : "Unlinked — Recovery Required");
+    const row = document.createElement("div");
+    row.className = "user-row";
+    row.innerHTML = `
+      <div class="user-info">
+        <div class="user-title">
+          <span>${escapeHtml(u.name)}</span>
+          <span class="mono">(${escapeHtml(u.id)})</span>
+          <span class="pill ${isAdmin ? "pill-admin" : "pill-participant"}">${isAdmin ? "Dari Admin" : "Dari Participant"}</span>
+          <span class="pill ${isVerified ? "pill-verified" : "pill-unlinked"}">${verText}</span>
+        </div>
+        <div class="user-meta">
+          ${escapeHtml(u.email || "—")} &middot; Last active: ${escapeHtml(formatTimestamp(u.lastActiveAt))}
+        </div>
+      </div>
+      <div class="user-actions">
+        ${!isVerified ? `<button type="button" class="btn btn-primary btn-sm js-recovery-btn">Issue Recovery Code</button>` : ""}
+        ${(isAdmin || isVerified) ? `<button type="button" class="btn btn-sm js-role-btn">${isAdmin ? "Make Participant" : "Make Admin"}</button>` : ""}
+        <button type="button" class="btn btn-danger btn-sm js-delete-btn">${isSelf ? "Delete My Account" : "Delete Account"}</button>
+      </div>
+    `;
+    const recBtn = row.querySelector(".js-recovery-btn");
+    if (recBtn) {
+      recBtn.addEventListener("click", () => issueRecoveryCode(u.id, u.name, u.email));
+    }
+    const roleBtn = row.querySelector(".js-role-btn");
+    if (roleBtn) {
+      roleBtn.addEventListener("click", () => changeUserRole(u.id, nextRole, u.name));
+    }
+    row.querySelector(".js-delete-btn").addEventListener("click", () => deleteAccount(u.id, u.name));
+    listEl.appendChild(row);
+  });
+}
+
+async function issueRecoveryCode(userId, userName, userEmail) {
+  if (!confirm(`Generate a one-time, 15-minute Google recovery code for "${userName}" (${userEmail || userId})?`)) return;
+  try {
+    const res = await fetch("/api/auth/link-code", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken()
+      },
+      body: JSON.stringify({ player_id: userId })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok || !data.link_code) {
+      throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    }
+
+    const box = document.getElementById("admin-recovery-box");
+    document.getElementById("admin-recovery-title").textContent = `One-Time Recovery Code for ${userName} (${userId})`;
+    document.getElementById("admin-recovery-meta").textContent =
+      `Share this single-use code securely with ${data.email || userEmail || userId}. Expires in 15 minutes and works only when verified with that exact Google email.`;
+    const codeEl = document.getElementById("admin-recovery-code");
+    codeEl.textContent = data.link_code;
+    box.style.display = "block";
+
+    document.getElementById("btn-dismiss-recovery-box").onclick = () => {
+      codeEl.textContent = "";
+      box.style.display = "none";
+    };
+    document.getElementById("btn-copy-recovery-code").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent);
+        showBanner(`Copied one-time recovery code for ${userName} (${userId}) to clipboard.`);
+      } catch (e) {
+        showBanner("Select and copy the code manually.", true);
+      }
+    };
+  } catch (err) {
+    showBanner("Could not issue recovery code: " + err.message, true);
+  }
+}
+
+async function changeUserRole(userId, newRole, userName) {
+  if (!confirm(`Change "${userName}" (${userId}) role to ${newRole}?`)) return;
+  try {
+    const res = await fetch("/api/players/role", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken()
+      },
+      body: JSON.stringify({ playerId: userId, role: newRole })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    }
+    showBanner(`Updated ${userName}'s role to ${newRole}.`);
+    await loadVault();
+  } catch (err) {
+    showBanner("Could not update role: " + err.message, true);
+  }
+}
+
+async function deleteAccount(userId, userName) {
+  const isSelf = currentAccount && currentAccount.id === userId;
+  const promptText = isSelf
+    ? `Delete your own account "${userName}" (${userId}) and all your stats? You will be signed out. This cannot be undone.`
+    : `Delete account "${userName}" (${userId}) and all associated stats? This cannot be undone.`;
+  if (!confirm(promptText)) return;
+
+  try {
+    const res = await fetch("/api/players/delete", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": getCsrfToken()
+      },
+      body: JSON.stringify({ playerId: userId })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    }
+
+    if (data.selfDeleted || isSelf) {
+      try { localStorage.removeItem("dari_identity"); } catch (e) {}
+      window.location.href = "/";
+      return;
+    }
+
+    showBanner(`Deleted account "${userName}" (${userId}).`);
+    await loadVault();
+  } catch (err) {
+    showBanner("Could not delete account: " + err.message, true);
+  }
+}
+
+async function logoutCurrentAccount() {
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": getCsrfToken() }
+    });
+  } catch (e) {
+    // best-effort
+  }
+  try { localStorage.removeItem("dari_identity"); } catch (e) {}
+  window.location.href = "/";
 }
 
 async function loadChallenges() {
@@ -422,9 +851,13 @@ async function loadChallenges() {
   empty.style.display = "none";
 
   try {
-    const res = await fetch("/api/challenges?limit=200");
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
+    const res = await fetch("/api/challenges?limit=200", { credentials: "same-origin" });
+    if (res.status === 401) {
+      loader.innerHTML = `<span style="color: var(--warn)">Please <a href="/" style="color: var(--accent-bright);">sign in with Google</a> on the Arcade page to view the Challenge Vault.</span>`;
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
 
     allChallenges = data.challenges || [];
     const total = allChallenges.length;
@@ -440,7 +873,6 @@ async function loadChallenges() {
       document.getElementById("cutoff-info").textContent = "24h Cutoff: " + cutoffDate.toLocaleString();
     }
 
-    // Populate theme dropdown while preserving current selection
     const themeSelect = document.getElementById("filter-theme");
     const prevTheme = themeSelect.value || "all";
     const uniqueThemes = Array.from(new Set(allChallenges.map(c => (c.theme || "general").toLowerCase()))).sort();
@@ -462,6 +894,7 @@ function renderGrid() {
   const empty = document.getElementById("empty-state");
   const statusFilter = document.getElementById("filter-status").value;
   const themeFilter = document.getElementById("filter-theme").value;
+  const isAdmin = currentAccount && currentAccount.role === "admin";
 
   const filtered = allChallenges.filter(c => {
     if (statusFilter === "cooldown" && c.eligible_for_reuse) return false;
@@ -488,6 +921,9 @@ function renderGrid() {
     const badgeText = c.eligible_for_reuse ? "✓ Ready to Reuse" : `${Math.max(0.1, remainingCooldown).toFixed(1)}h cooldown`;
     const themeLabel = c.theme || "general";
     const createdDate = new Date(c.created_at);
+    const actionsHtml = isAdmin
+      ? `<div class="card-actions"><button class="btn btn-danger btn-sm" onclick="removeSingle('${c.id}', this)">🗑 Remove from Dataset</button></div>`
+      : "";
 
     card.innerHTML = `
       <div class="card-img-wrap">
@@ -517,9 +953,7 @@ function renderGrid() {
           </div>
           <div class="mono">${escapeHtml(c.s3_key)}</div>
         </div>
-        <div class="card-actions">
-          <button class="btn btn-danger btn-sm" onclick="removeSingle('${c.id}', this)">🗑 Remove from Dataset</button>
-        </div>
+        ${actionsHtml}
       </div>
     `;
     grid.appendChild(card);
@@ -535,7 +969,11 @@ async function removeSingle(challengeId, btnEl) {
     btnEl.textContent = "Removing...";
   }
   try {
-    const res = await fetch(`/api/challenges/${encodeURIComponent(challengeId)}`, { method: "DELETE" });
+    const res = await fetch(`/api/challenges/${encodeURIComponent(challengeId)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": getCsrfToken() }
+    });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
     showBanner(`Removed image from dataset${data.deleted_from_s3 ? " and S3" : ""}.`);
@@ -561,7 +999,11 @@ async function bulkRemove(scope) {
   const btn = document.getElementById(scope === "cooldown" ? "btn-clear-cooldown" : "btn-clear-all");
   btn.disabled = true;
   try {
-    const res = await fetch(`/api/challenges?scope=${scope}${themeParam}`, { method: "DELETE" });
+    const res = await fetch(`/api/challenges?scope=${scope}${themeParam}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": getCsrfToken() }
+    });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || ("HTTP " + res.status));
     showBanner(data.message || `Removed ${data.deleted_count || 0} image(s).`);
@@ -578,7 +1020,7 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-document.addEventListener("DOMContentLoaded", loadChallenges);
+document.addEventListener("DOMContentLoaded", loadVault);
 </script>
 
 </body>

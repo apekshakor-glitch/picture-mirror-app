@@ -11,7 +11,7 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.auth import router as auth_router
@@ -48,6 +48,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 def create_application() -> FastAPI:
     """Application factory for DaRI AI Picture Mirror backend."""
+    is_production = (settings.APP_ENV or "").strip().lower() == "production"
     app = FastAPI(
         title=settings.APP_NAME,
         description=(
@@ -55,30 +56,31 @@ def create_application() -> FastAPI:
             "Integrates with AWS ECS Fargate, private RDS PostgreSQL, and private Amazon S3."
         ),
         version="0.1.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        docs_url=None if is_production else "/docs",
+        redoc_url=None if is_production else "/redoc",
+        openapi_url=None if is_production else "/openapi.json",
         lifespan=lifespan,
     )
 
-    # CORS Middleware configuration
-    cors_origins = [o.strip() for o in settings.CORS_ORIGINS if o.strip()] if settings.CORS_ORIGINS else []
-    if cors_origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=cors_origins,
-            allow_credentials=True,
-            allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-            allow_headers=["*"],
-        )
+    # CORS Middleware configuration (never use wildcard origins in production)
+    configured_origins = [o.strip() for o in settings.CORS_ORIGINS if o.strip()] if settings.CORS_ORIGINS else []
+    if is_production:
+        cors_origins = [o for o in configured_origins if o != "*"] or ["https://dariai.in"]
     else:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origin_regex=r".*",
-            allow_credentials=True,
-            allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-            allow_headers=["*"],
-        )
+        cors_origins = configured_origins or [
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+    )
 
     # Prevent browser caching of the root HTML page to guarantee fresh frontend deployments
     @app.middleware("http")
@@ -123,6 +125,17 @@ def create_application() -> FastAPI:
     # Resolves www relative to project root
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     www_dir = os.path.join(base_dir, "www")
+
+    @app.api_route("/privacy-policy", methods=["GET", "HEAD"], include_in_schema=False)
+    def privacy_policy_page():
+        """Serve the public Privacy Policy page without requiring authentication."""
+        return FileResponse(os.path.join(www_dir, "privacy-policy.html"))
+
+    @app.api_route("/terms-of-service", methods=["GET", "HEAD"], include_in_schema=False)
+    def terms_of_service_page():
+        """Serve the public Terms of Service page without requiring authentication."""
+        return FileResponse(os.path.join(www_dir, "terms-of-service.html"))
+
     if os.path.exists(www_dir):
         app.mount("/", StaticFiles(directory=www_dir, html=True), name="static")
         logger.info("Mounted static web arcade from %s to /", www_dir)

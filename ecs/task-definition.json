@@ -9,7 +9,7 @@
   "containerDefinitions": [
     {
       "name": "dariai-picture-mirror-api",
-      "image": "568199007541.dkr.ecr.ap-south-2.amazonaws.com/dariai-picture-mirror:latest",
+      "image": "568199007541.dkr.ecr.ap-south-2.amazonaws.com/dariai-picture-mirror@sha256:c929d64cee854719d518dcdd69303c2927c026e3c78ec8fae1594efc7c1d7549",
       "essential": true,
       "portMappings": [
         {
@@ -29,16 +29,23 @@
         { "name": "DB_USER", "value": "postgres" },
         { "name": "AWS_REGION", "value": "ap-south-2" },
         { "name": "S3_BUCKET_NAME", "value": "dari-ai-picture-mirror-dev" },
-        { "name": "GOOGLE_CLIENT_ID", "value": "184733001604-c96ukbmgkegk3gt38egun0i1avo5lgpd.apps.googleusercontent.com" }
+        { "name": "GOOGLE_CLIENT_ID", "value": "354396877619-0u493kiqj3mi16e6mlcu2gq5octqk4ba.apps.googleusercontent.com" },
+        { "name": "CORS_ORIGINS", "value": "https://dariai.in" },
+        { "name": "SESSION_TTL_SECONDS", "value": "86400" },
+        { "name": "SKIP_DB_MIGRATIONS", "value": "true" }
       ],
       "secrets": [
         {
           "name": "DB_PASSWORD",
           "valueFrom": "arn:aws:secretsmanager:ap-south-2:568199007541:secret:dariai/rds/password-OeQWwt"
+        },
+        {
+          "name": "SESSION_SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:ap-south-2:568199007541:secret:dariai/prod/session-L79JKe:SESSION_SECRET_KEY::"
         }
       ],
       "healthCheck": {
-        "command": ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"],
+        "command": ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)\" || exit 1"],
         "interval": 30,
         "timeout": 5,
         "retries": 3,

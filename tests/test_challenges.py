@@ -7,9 +7,11 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.security import require_authenticated_mutating_player, require_authenticated_player
 from app.db.session import get_db
 from app.main import app
 from app.models.challenge import Challenge
+from app.models.player import Player
 from app.services.s3_service import get_s3_service
 
 
@@ -85,6 +87,9 @@ def test_next_challenge_when_empty(client: TestClient):
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_s3_service] = lambda: mock_s3
+    dummy_player = Player(id="P_TEST", name="Tester", email="tester@gmail.com", role="participant", google_id="sub-test")
+    app.dependency_overrides[require_authenticated_player] = lambda: dummy_player
+    app.dependency_overrides[require_authenticated_mutating_player] = lambda: dummy_player
     try:
         response = client.get("/api/challenges/next?level=1")
         assert response.status_code == 200
@@ -104,6 +109,9 @@ def test_upload_challenge_and_verify_not_reused_within_24_hours(client: TestClie
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_s3_service] = lambda: mock_s3
+    dummy_player = Player(id="P_TEST", name="Tester", email="tester@gmail.com", role="participant", google_id="sub-test")
+    app.dependency_overrides[require_authenticated_player] = lambda: dummy_player
+    app.dependency_overrides[require_authenticated_mutating_player] = lambda: dummy_player
     try:
         # Upload fresh challenge
         upload_resp = client.post(
@@ -137,6 +145,9 @@ def test_challenge_eligible_for_reuse_after_24_hours(client: TestClient):
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_s3_service] = lambda: mock_s3
+    dummy_player = Player(id="P_TEST", name="Tester", email="tester@gmail.com", role="participant", google_id="sub-test")
+    app.dependency_overrides[require_authenticated_player] = lambda: dummy_player
+    app.dependency_overrides[require_authenticated_mutating_player] = lambda: dummy_player
     try:
         challenge_id = uuid.uuid4()
         s3_key = f"challenges/{challenge_id}.png"
@@ -176,6 +187,9 @@ def test_get_challenge_image_bytes(client: TestClient):
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_s3_service] = lambda: mock_s3
+    dummy_player = Player(id="P_TEST", name="Tester", email="tester@gmail.com", role="participant", google_id="sub-test")
+    app.dependency_overrides[require_authenticated_player] = lambda: dummy_player
+    app.dependency_overrides[require_authenticated_mutating_player] = lambda: dummy_player
     try:
         challenge_id = uuid.uuid4()
         s3_key = f"challenges/{challenge_id}.png"

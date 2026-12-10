@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16110a">
+<title>Privacy Policy &mdash; DaRI AI</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="style.css?v=20261210_01">
+<style>
+  .legal-main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+  }
+  .legal-card {
+    background: linear-gradient(180deg, rgba(216,157,58,0.06), transparent 140px), var(--surface);
+    border: 1px solid rgba(216,157,58,0.18);
+    border-radius: var(--radius);
+    padding: 36px 34px;
+    box-shadow: var(--shadow-card);
+    line-height: 1.65;
+  }
+  .legal-header {
+    border-bottom: 1px solid rgba(216,157,58,0.16);
+    padding-bottom: 20px;
+    margin-bottom: 26px;
+  }
+  .legal-eyebrow {
+    display: inline-block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent-bright);
+    background: rgba(216,157,58,0.14);
+    border: 1px solid rgba(216,157,58,0.28);
+    border-radius: 999px;
+    padding: 3px 10px;
+    margin-bottom: 12px;
+  }
+  .legal-card h1 {
+    margin: 0 0 8px;
+    font-size: 2rem;
+    font-family: var(--font-display);
+    color: var(--text);
+  }
+  .legal-meta {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .legal-card h2 {
+    margin: 28px 0 10px;
+    font-size: 1.2rem;
+    font-family: var(--font-display);
+    color: var(--accent-bright);
+  }
+  .legal-card p {
+    margin: 0 0 12px;
+    color: var(--text);
+    font-size: 0.96rem;
+  }
+  .legal-card ul {
+    margin: 6px 0 16px 20px;
+    padding: 0;
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .legal-card li {
+    margin-bottom: 8px;
+  }
+  .legal-card a {
+    color: var(--accent-bright);
+  }
+  .legal-callout {
+    background: rgba(216,157,58,0.08);
+    border: 1px solid rgba(216,157,58,0.24);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin: 18px 0;
+    font-size: 0.93rem;
+  }
+  .legal-back-row {
+    margin-bottom: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .legal-card { padding: 24px 18px; }
+    .legal-card h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a href="/" class="brand" style="text-decoration:none; color:inherit;">
+    <img src="img/dari-logo-icon.png" alt="DaRI AI" class="brand-logo">
+    <span class="brand-text">
+      <span class="brand-name">DaRI AI</span>
+      <span class="brand-tagline">Dreams are Real Intelligence</span>
+    </span>
+  </a>
+  <div class="topbar-actions">
+    <a href="/" class="link-btn" style="text-decoration:none;">Home</a>
+    <a href="/terms-of-service" class="link-btn" style="text-decoration:none;">Terms of Service</a>
+  </div>
+</header>
+
+<main class="legal-main">
+  <div class="legal-back-row">
+    <a href="/" class="link-btn" style="text-decoration:none;">&larr; Back to DaRI AI Arcade</a>
+    <a href="/terms-of-service" class="link-btn" style="text-decoration:none;">View Terms of Service &rarr;</a>
+  </div>
+
+  <article class="legal-card">
+    <div class="legal-header">
+      <span class="legal-eyebrow">Legal &amp; Data Protection</span>
+      <h1>Privacy Policy</h1>
+      <!-- MANAGEMENT CONFIRMATION REQUIRED: Confirm legal entity name and effective publication date -->
+      <p class="legal-meta">Effective Date: December 10, 2026 &middot; Service Domain: <a href="https://dariai.in">https://dariai.in</a></p>
+    </div>
+
+    <p>
+      DaRI AI (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) operates the DaRI AI Picture Mirror and Game Arcade web application at
+      <strong>https://dariai.in</strong>. This Privacy Policy explains how we collect, verify, use, store, and protect information when you sign in with Google and use our interactive arcade games, leaderboards, and challenge vault features.
+    </p>
+
+    <h2>1. Information We Collect</h2>
+    <ul>
+      <li>
+        <strong>Google OAuth Identity Data:</strong> When you sign in using Google Identity Services (Google OAuth 2.0), we receive and verify a signed Google ID token server-side. From verified tokens, we collect your unique Google subject identifier (<code>sub</code>), verified email address, display name, profile avatar URL (if provided by Google), and Google Workspace hosted domain (<code>hd</code>, if applicable). We accept verified Gmail accounts and verified Google Workspace accounts; unverified emails or unauthorized third-party domains are rejected.
+      </li>
+      <li>
+        <strong>Player Profile &amp; Account Metadata:</strong> We create or link a player profile containing a system-assigned Player ID, account role (<code>participant</code> or <code>admin</code>), active status, last active timestamp, account creation/update timestamps, and an optional client device token if supplied during authentication.
+      </li>
+      <li>
+        <strong>Gaming Statistics &amp; Tournament Records:</strong> We store solo game rounds played, high scores per game and difficulty level, prompts or round attempts submitted during gameplay, match outcomes, and tournament participation and leaderboard rankings.
+      </li>
+      <li>
+        <strong>Challenge &amp; Uploaded Images:</strong> Challenge reference images generated or uploaded through the challenge dataset workflows are saved privately in Amazon S3 alongside database metadata (title, theme, difficulty, S3 object key, and reuse timestamps). General photo-processing endpoints under <code>/api/v1/pictures</code> are currently placeholder routes and do not store end-user photo galleries.
+      </li>
+      <li>
+        <strong>Security &amp; Replay-Protection Records:</strong> To prevent Google ID token replay and enforce immediate logouts, we store hashed token identifiers (SHA-256) in our database until the underlying token or session expires, as well as temporary hashed single-use recovery codes (valid for 15 minutes) when issued by an administrator to recover legacy accounts.
+      </li>
+      <li>
+        <strong>Administrator API Configuration:</strong> Only authenticated administrators may save or clear a workspace OpenAI API key in the backend settings store for gameplay image generation and prompt evaluation. Regular participants never have access to administrator keys or server configuration.
+      </li>
+    </ul>
+
+    <h2>2. How We Use Your Information</h2>
+    <ul>
+      <li>Authenticate your identity securely using server-side Google ID token signature, issuer, audience, expiration, and verification checks.</li>
+      <li>Maintain your personal gaming profile, high scores, tournament brackets, and leaderboards.</li>
+      <li>Keep private account credentials separate from public gaming leaderboards so non-admin participants cannot view other players&rsquo; email addresses or Google identifiers.</li>
+      <li>Serve, rotate (under a 24-hour reuse cooldown), and manage challenge images in Amazon S3.</li>
+      <li>Protect against Cross-Site Request Forgery (CSRF), token replay, unauthorized role escalation, and account takeover.</li>
+    </ul>
+
+    <h2>3. Cookies &amp; Browser Storage</h2>
+    <p>
+      DaRI AI uses strictly necessary security cookies and minimal browser storage—never third-party advertising or behavioral tracking cookies:
+    </p>
+    <ul>
+      <li>
+        <strong><code>dariai_session</code> (Essential Session Cookie):</strong> Signed HMAC-SHA256 authentication cookie set with <code>HttpOnly</code>, <code>SameSite=Lax</code>, and <code>Secure</code> over HTTPS in production (default lifetime: 24 hours).
+      </li>
+      <li>
+        <strong><code>dariai_csrf</code> (Essential CSRF Cookie):</strong> Double-submit Cross-Site Request Forgery protection token paired with the <code>X-CSRF-Token</code> request header on state-changing API requests (<code>SameSite=Lax</code>, <code>Secure</code> over HTTPS in production).
+      </li>
+      <li>
+        <strong>Browser <code>localStorage</code>:</strong> Used solely for non-authoritative client UI preferences or local arcade workspace state. Backend authorization always depends on your signed server session, never <code>localStorage</code>.
+      </li>
+    </ul>
+
+    <h2>4. Storage Infrastructure &amp; Third-Party Sharing</h2>
+    <p>We do <strong>not</strong> sell, rent, or trade your personal information. Data is processed only by the following infrastructure and service providers as needed to operate the application:</p>
+    <ul>
+      <li>
+        <strong>Amazon Web Services (AWS &mdash; Region <code>ap-south-2</code>, Hyderabad):</strong> Structured user profiles, gaming stats, tournament records, and security state are hosted in a private <strong>Amazon RDS (PostgreSQL)</strong> database. Challenge reference images are stored privately in <strong>Amazon S3</strong> and delivered through authenticated backend routes without public S3 bucket exposure. Application containers run on <strong>AWS ECS Fargate</strong> behind an HTTPS Application Load Balancer.
+      </li>
+      <li>
+        <strong>Google LLC (Google Identity Services / OAuth 2.0):</strong> Handles interactive Google Sign-In authentication in your browser and provides cryptographically signed identity tokens verified by our server.
+      </li>
+      <li>
+        <strong>AI &amp; Image Services Used During Arcade Gameplay:</strong> When generating challenges or evaluating prompts in arcade modes, user-entered prompts or gameplay inputs may be sent from the browser to <strong>OpenAI</strong> (when an API key is configured) or to fallback challenge image sources (such as Pollinations AI or Wikimedia Commons) or generated offline as procedural PNG images. Do not submit sensitive or confidential personal data inside game prompts.
+      </li>
+    </ul>
+
+    <h2>5. Data Retention &amp; Account Deletion</h2>
+    <ul>
+      <li>
+        <strong>Sessions &amp; Security Tokens:</strong> Session and CSRF cookies expire automatically after 24 hours (<code>86400</code> seconds) or immediately upon sign-out or account deletion. Revoked session records and Google replay-prevention records are automatically purged once expired. Admin-issued account recovery codes expire after 15 minutes (<code>900</code> seconds) and are deleted immediately upon use or expiration.
+      </li>
+      <li>
+        <strong>Account &amp; Profile Deletion:</strong> Signed-in users can permanently delete their own profile from the <strong>Vault &amp; Account</strong> page (<code>POST /api/players/delete</code>). Deleting an account immediately revokes the active session, clears session cookies, and deletes your player profile along with associated game statistics and round history (subject to safeguards preventing removal of the sole active administrator account until another verified administrator is designated).
+      </li>
+      <li>
+        <strong>Challenge Images:</strong> Stored in private Amazon S3 until removed individually or in bulk by an authorized administrator from the Vault.
+      </li>
+      <li>
+        <!-- MANAGEMENT CONFIRMATION REQUIRED: Confirm exact RDS snapshot and CloudWatch log retention day count -->
+        <strong>Operational Backups &amp; Logs:</strong> Database backups (Amazon RDS snapshots) and application server logs (AWS CloudWatch) are retained on a restricted administrative schedule solely for disaster recovery and security auditing.
+      </li>
+    </ul>
+
+    <h2>6. Security Safeguards</h2>
+    <p>
+      We implement layered security controls including HTTPS/TLS encryption in transit, cryptographically verified Google ID tokens bound to stable Google subject IDs (<code>sub</code>), single-use row-locked recovery codes, HMAC-signed <code>HttpOnly</code> session cookies, CSRF validation, role-based access enforcement, and private S3/RDS network isolation.
+    </p>
+
+    <h2>7. Support &amp; Privacy Requests</h2>
+    <div class="legal-callout">
+      <!-- MANAGEMENT CONFIRMATION REQUIRED: Confirm official support/privacy inbox before Google OAuth publication -->
+      For account assistance, data deletion inquiries, or privacy questions regarding DaRI AI, contact our support team at
+      <a href="mailto:support@dariai.in">support@dariai.in</a>.
+    </div>
+
+    <h2>8. Changes to This Policy</h2>
+    <p>
+      We may update this Privacy Policy when application features, security practices, or infrastructure requirements evolve. The updated effective date will always appear at the top of this page.
+    </p>
+  </article>
+
+  <footer class="site-legal-footer">
+    <span>&copy; 2026 DaRI AI</span>
+    <span aria-hidden="true">&middot;</span>
+    <a href="/privacy-policy">Privacy Policy</a>
+    <span aria-hidden="true">&middot;</span>
+    <a href="/terms-of-service">Terms of Service</a>
+  </footer>
+</main>
+
+</body>
+</html>

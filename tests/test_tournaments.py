@@ -57,7 +57,7 @@ def test_create_tournament_forbidden_for_participant():
     participant = Player(id="P1", name="Alice", email="alice@test.com", role="participant")
     db = MockTournamentDB([participant])
     with pytest.raises(HTTPException) as excinfo:
-        create_tournament(TournamentCreateRequest(name="Cup", adminPlayerId="P1"), db=db)
+        create_tournament(TournamentCreateRequest(name="Cup", adminPlayerId="P1"), db=db, current_admin=participant)
     assert excinfo.value.status_code == 403
     assert "Permission denied" in excinfo.value.detail
 
@@ -86,6 +86,7 @@ def test_create_tournament_succeeds_for_admin_and_auto_resolves_byes():
             bracket=bracket,
         ),
         db=db,
+        current_admin=admin,
     )
     assert res["ok"] is True
     t = res["tournament"]
@@ -118,24 +119,25 @@ def test_join_tournament_states():
             bracket=bracket,
         ),
         db=db,
+        current_admin=admin,
     )
     tid = res["tournament"]["id"]
 
     # Player 1 joins: playing, role a
-    join_p1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    join_p1 = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db, current_player=admin)
     assert join_p1["ok"] is True
     assert join_p1["state"] == "playing"
     assert join_p1["role"] == "a"
     assert join_p1["matchId"] == "0:0"
 
     # Player 2 joins: playing, role b
-    join_p2 = join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db)
+    join_p2 = join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db, current_player=admin)
     assert join_p2["ok"] is True
     assert join_p2["state"] == "playing"
     assert join_p2["role"] == "b"
 
     # Unregistered player
-    join_p3 = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db)
+    join_p3 = join_tournament(tid, TournamentJoinRequest(playerId="P999"), db=db, current_player=admin)
     assert join_p3["ok"] is False
     assert "not registered" in join_p3["error"]
 
@@ -164,6 +166,7 @@ def test_subround_lifecycle_and_match_advancement():
             bracket=bracket,
         ),
         db=db,
+        current_admin=admin,
     )
     tid = res["tournament"]["id"]
     match_id = "0:0"
@@ -174,6 +177,7 @@ def test_subround_lifecycle_and_match_advancement():
         match_id,
         SubroundStartRequest(playerId="P1", index=0, level=1, hiddenPrompt="apple", originalImage={"kind": "url", "value": "img1"}),
         db=db,
+        current_player=admin,
     )
     assert start_res["ok"] is True
     assert start_res["subRound"]["hiddenPrompt"] == "apple"
@@ -184,24 +188,25 @@ def test_subround_lifecycle_and_match_advancement():
         match_id,
         SubroundStartRequest(playerId="P2", index=0, level=1, hiddenPrompt="banana", originalImage={"kind": "url", "value": "img2"}),
         db=db,
+        current_player=admin,
     )
     assert start_res2["subRound"]["hiddenPrompt"] == "apple"  # Kept canonical original
 
     # 3. Submit prompts
-    p_p1 = submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P1", prompt="red apple"), db=db)
+    p_p1 = submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P1", prompt="red apple"), db=db, current_player=admin)
     assert p_p1["ok"] is True
 
-    p_p2 = submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P2", prompt="green apple"), db=db)
+    p_p2 = submit_subround_prompt(tid, match_id, 0, SubroundPromptRequest(playerId="P2", prompt="green apple"), db=db, current_player=admin)
     assert p_p2["ok"] is True
 
     # 4. Submit results (P1 gets 90, P2 gets 70)
-    r_p1 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=90, feedback="Great match"), db=db)
+    r_p1 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=90, feedback="Great match"), db=db, current_player=admin)
     assert r_p1["ok"] is True
     # Subround not done yet because P2 hasn't submitted
     match = r_p1["match"]
     assert match["subRounds"][0]["status"] == "active"
 
-    r_p2 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=70, feedback="Good effort"), db=db)
+    r_p2 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=70, feedback="Good effort"), db=db, current_player=admin)
     assert r_p2["ok"] is True
     match = r_p2["match"]
 
@@ -212,16 +217,16 @@ def test_subround_lifecycle_and_match_advancement():
     assert match["winnerId"] == "P1"
 
     # Check that winner P1 advanced to Round 1, Match 0:0 playerA
-    t_after = get_tournament(tid, db=db)["tournament"]
+    t_after = get_tournament(tid, db=db, _current_player=admin)["tournament"]
     final_match = t_after["bracket"][1][0]
     assert final_match["playerA"]["id"] == "P1"
 
     # Now verify join state for P2 is eliminated
-    join_elim = join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db)
+    join_elim = join_tournament(tid, TournamentJoinRequest(playerId="P2"), db=db, current_player=admin)
     assert join_elim["state"] == "eliminated"
 
     # Verify join state for P1 is waiting (waiting for P3 vs P4 winner)
-    join_wait = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db)
+    join_wait = join_tournament(tid, TournamentJoinRequest(playerId="P1"), db=db, current_player=admin)
     assert join_wait["state"] == "waiting"
 
 
@@ -245,13 +250,14 @@ def test_match_tiebreaker_flag():
             bracket=bracket,
         ),
         db=db,
+        current_admin=admin,
     )
     tid = res["tournament"]["id"]
     match_id = "0:0"
 
-    start_subround(tid, match_id, SubroundStartRequest(playerId="P1", index=0, level=1), db=db)
-    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=80), db=db)
-    r2 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=80), db=db)
+    start_subround(tid, match_id, SubroundStartRequest(playerId="P1", index=0, level=1), db=db, current_player=admin)
+    submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P1", score=80), db=db, current_player=admin)
+    r2 = submit_subround_result(tid, match_id, 0, SubroundResultRequest(playerId="P2", score=80), db=db, current_player=admin)
 
     match = r2["match"]
     assert match["status"] == "active"

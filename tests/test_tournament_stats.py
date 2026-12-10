@@ -192,6 +192,7 @@ def test_api_player_event_records_tournament_stats():
     res1 = record_event(
         PlayerEventRequest(playerId="P3003", game="prompt-mirror", type="tournament-start"),
         db=db,
+        current_player=p,
     )
     assert res1["ok"] is True
     assert res1["player"]["games"]["prompt-mirror"]["tournament"]["tournamentsPlayed"] == 1
@@ -208,6 +209,7 @@ def test_api_player_event_records_tournament_stats():
             score=92,
         ),
         db=db,
+        current_player=p,
     )
     t = res2["player"]["games"]["prompt-mirror"]["tournament"]
     assert t["matchesPlayed"] == 1
@@ -239,7 +241,7 @@ def test_tournament_referee_auto_updates_player_stats():
             }
         ]],
     )
-    t_res = create_tournament(req, db=db)
+    t_res = create_tournament(req, db=db, current_admin=pA)
     tid = t_res["tournament"]["id"]
 
     # 2. Start subround 0
@@ -248,18 +250,19 @@ def test_tournament_referee_auto_updates_player_stats():
         "0:0",
         SubroundStartRequest(playerId="P_ALICE", index=0, level=1, hiddenPrompt="A crystal palace"),
         db=db,
+        current_player=pA,
     )
 
     # 3. Submit prompts
-    submit_subround_prompt(tid, "0:0", 0, SubroundPromptRequest(playerId="P_ALICE", prompt="A crystal palace"), db=db)
-    submit_subround_prompt(tid, "0:0", 0, SubroundPromptRequest(playerId="P_BOB", prompt="A glassy castle"), db=db)
+    submit_subround_prompt(tid, "0:0", 0, SubroundPromptRequest(playerId="P_ALICE", prompt="A crystal palace"), db=db, current_player=pA)
+    submit_subround_prompt(tid, "0:0", 0, SubroundPromptRequest(playerId="P_BOB", prompt="A glassy castle"), db=db, current_player=pB)
 
     # 4. Submit results: Alice scores 90, Bob scores 75
     submit_subround_result(
-        tid, "0:0", 0, SubroundResultRequest(playerId="P_ALICE", score=90, feedback="Crisp"), db=db
+        tid, "0:0", 0, SubroundResultRequest(playerId="P_ALICE", score=90, feedback="Crisp"), db=db, current_player=pA
     )
     match_final = submit_subround_result(
-        tid, "0:0", 0, SubroundResultRequest(playerId="P_BOB", score=75, feedback="Good"), db=db
+        tid, "0:0", 0, SubroundResultRequest(playerId="P_BOB", score=75, feedback="Good"), db=db, current_player=pB
     )
 
     # Match and Tournament should be completed

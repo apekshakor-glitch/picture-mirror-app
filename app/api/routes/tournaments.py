@@ -13,6 +13,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.security import (
+    require_admin_mutating_player,
+    require_authenticated_mutating_player,
+    require_authenticated_player,
+)
 from app.db.session import get_db
 from app.models.app_setting import AppSetting
 from app.models.player import Player
@@ -134,7 +139,11 @@ def _find_match(tournament: dict, match_id: str) -> Optional[dict]:
 # --- Endpoints ---
 
 @router.get("")
-def list_tournaments(game: Optional[str] = None, db: Session = Depends(get_db)):
+def list_tournaments(
+    game: Optional[str] = None,
+    db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
+):
     """List tournaments, optionally filtered by game (e.g. prompt-mirror)."""
     t_dict = _get_tournaments_dict(db)
     tournaments = list(t_dict.values())
@@ -146,16 +155,18 @@ def list_tournaments(game: Optional[str] = None, db: Session = Depends(get_db)):
 
 
 @router.post("/create")
-def create_tournament(payload: TournamentCreateRequest, db: Session = Depends(get_db)):
-    """Create a new tournament bracket. Restricted to admin players."""
-    admin_id = payload.adminPlayerId or payload.organizerId
-    if admin_id:
-        p = db.get(Player, admin_id.strip())
-        if p and p.role != "admin":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Permission denied: Only admin users can create tournaments.",
-            )
+def create_tournament(
+    payload: TournamentCreateRequest,
+    db: Session = Depends(get_db),
+    current_admin: Player = Depends(require_admin_mutating_player),
+):
+    """Create a new tournament bracket. Restricted to authenticated admin players."""
+    if not current_admin or current_admin.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only admin users can create tournaments.",
+        )
+    admin_id = current_admin.id
 
     t_dict = _get_tournaments_dict(db)
     tid = f"T{random.randint(1000, 9999)}"
@@ -227,7 +238,11 @@ def create_tournament(payload: TournamentCreateRequest, db: Session = Depends(ge
 
 
 @router.get("/{tournament_id}")
-def get_tournament(tournament_id: str, db: Session = Depends(get_db)):
+def get_tournament(
+    tournament_id: str,
+    db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
+):
     """Get tournament details by ID."""
     t_dict = _get_tournaments_dict(db)
     tournament = t_dict.get(tournament_id.strip().upper())
@@ -237,8 +252,18 @@ def get_tournament(tournament_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{tournament_id}/join")
-def join_tournament(tournament_id: str, payload: TournamentJoinRequest, db: Session = Depends(get_db)):
+def join_tournament(
+    tournament_id: str,
+    payload: TournamentJoinRequest,
+    db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_mutating_player),
+):
     """Determines a player's current status and active match within a tournament."""
+    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Cannot join a tournament as another player.",
+        )
     t_dict = _get_tournaments_dict(db)
     tid = tournament_id.strip().upper()
     tournament = t_dict.get(tid)
@@ -319,7 +344,12 @@ def join_tournament(tournament_id: str, payload: TournamentJoinRequest, db: Sess
 
 
 @router.get("/{tournament_id}/matches/{match_id}")
-def get_match(tournament_id: str, match_id: str, db: Session = Depends(get_db)):
+def get_match(
+    tournament_id: str,
+    match_id: str,
+    db: Session = Depends(get_db),
+    _current_player: Player = Depends(require_authenticated_player),
+):
     """Fetch live match state for polling during gameplay."""
     t_dict = _get_tournaments_dict(db)
     tid = tournament_id.strip().upper()
@@ -344,8 +374,14 @@ def start_subround(
     match_id: str,
     payload: SubroundStartRequest,
     db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Initializes a sub-round with target image and prompt. Concurrency-safe against dual client requests."""
+    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Cannot start a match sub-round as another player.",
+        )
     t_dict = _get_tournaments_dict(db)
     tid = tournament_id.strip().upper()
     tournament = t_dict.get(tid)
@@ -387,8 +423,14 @@ def submit_subround_prompt(
     subround_index: int,
     payload: SubroundPromptRequest,
     db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Records a player's guess prompt during a match sub-round."""
+    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Cannot submit a prompt as another player.",
+        )
     t_dict = _get_tournaments_dict(db)
     tid = tournament_id.strip().upper()
     tournament = t_dict.get(tid)
@@ -432,8 +474,14 @@ def submit_subround_result(
     subround_index: int,
     payload: SubroundResultRequest,
     db: Session = Depends(get_db),
+    current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Submits player score & recreation image. Calculates round and match winners once both players finish."""
+    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Cannot submit match results as another player.",
+        )
     t_dict = _get_tournaments_dict(db)
     tid = tournament_id.strip().upper()
     tournament = t_dict.get(tid)

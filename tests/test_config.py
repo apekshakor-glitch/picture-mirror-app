@@ -70,3 +70,46 @@ def test_invalid_configuration_port_type() -> None:
     """Test that invalid configuration types raise Pydantic ValidationError."""
     with pytest.raises(ValidationError):
         Settings(DB_PORT="not_a_valid_port_number")  # type: ignore
+
+
+def test_production_requires_strong_session_secret_and_no_wildcard_cors() -> None:
+    """Production environment must reject empty, short, placeholder, or low-entropy session secrets and * CORS."""
+    for bad_secret in [
+        "",
+        "short",
+        "replace_with_a_long_random_secret_string",
+        "changeme_1234567890_abcdef_placeholder",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ]:
+        with pytest.raises(ValidationError):
+            Settings(APP_ENV="production", SESSION_SECRET_KEY=bad_secret, CORS_ORIGINS="https://dariai.in")
+
+    with pytest.raises(ValidationError):
+        Settings(
+            APP_ENV="production",
+            SESSION_SECRET_KEY="X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3",
+            CORS_ORIGINS="*",
+        )
+
+    ok_settings = Settings(
+        APP_ENV="production",
+        SESSION_SECRET_KEY="X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3",
+        CORS_ORIGINS="https://dariai.in",
+    )
+    assert ok_settings.get_session_secret() == "X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3"
+    assert ok_settings.CORS_ORIGINS == ["https://dariai.in"]
+
+    # AWS Secrets Manager JSON wrapper containing SESSION_SECRET_KEY is safely unwrapped
+    json_wrapped = Settings(
+        APP_ENV="production",
+        SESSION_SECRET_KEY='{"SESSION_SECRET_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}',
+        CORS_ORIGINS="https://dariai.in,https://gaming.dariai.in",
+    )
+    assert json_wrapped.get_session_secret() == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+    with pytest.raises(ValidationError):
+        Settings(
+            APP_ENV="production",
+            SESSION_SECRET_KEY='{"SESSION_SECRET_KEY": "too_short"}',
+            CORS_ORIGINS="https://dariai.in",
+        )
