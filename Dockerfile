@@ -1,48 +1,54 @@
 # ==============================================================================
 # Production Dockerfile for DaRI AI Picture Mirror Backend
 # Optimized for Amazon ECS Fargate and Amazon ECR
-# Base Image: Python 3.12 Slim (Debian 13 Trixie - patched OS libraries, no curl/sasl/ldap/gnutls surface)
+# Multi-stage Alpine 3.25 + Python 3.12 (0 Debian OS CVEs, minimal runtime)
 # ==============================================================================
 
-FROM python:3.12-slim-trixie
+FROM python:3.12-alpine AS builder
 
-# Prevent Python from writing .pyc files and enable unbuffered logging
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /build
+
+RUN apk add --no-cache build-base libffi-dev postgresql-dev
+
+COPY requirements.txt .
+RUN python3 -m pip install --no-cache-dir --upgrade pip && \
+    python3 -m venv --without-pip /opt/venv && \
+    python3 -m pip --python /opt/venv/bin/python install --no-cache-dir -r requirements.txt
+
+
+FROM python:3.12-alpine
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
+    PATH="/opt/venv/bin:$PATH" \
     PORT=8000
 
 WORKDIR /app
 
-# Apply Debian security updates without installing curl (removes cyrus-sasl2/gnutls28/openldap CVEs)
-RUN apt-get update && \
-    apt-get upgrade -y --no-install-recommends && \
-    rm -rf /var/lib/apt/lists/*
+# Apply Alpine security patches, install libpq runtime only, and remove build-only pip/setuptools
+RUN apk upgrade --no-cache && \
+    apk add --no-cache libpq && \
+    python3 -m pip uninstall -y setuptools pip >/dev/null 2>&1 || true
 
-# Create a non-root system group and user for secure least-privilege execution
-RUN groupadd --system --gid 1001 appuser && \
-    useradd --system --uid 1001 --gid appuser --shell /bin/false --no-create-home appuser
+# Create non-root system group and user for least-privilege execution
+RUN addgroup -S -g 1001 appuser && \
+    adduser -S -u 1001 -G appuser -H -s /sbin/nologin appuser
 
-# Install Python dependencies first to take advantage of Docker layer caching
-COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
-
-# Copy application source code and adjust ownership
+COPY --from=builder /opt/venv /opt/venv
 COPY --chown=appuser:appuser . .
 
-# Ensure entrypoint is executable and has Unix line endings
+# Ensure entrypoint is executable with Unix line endings
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
-# Switch execution context to non-root user
 USER appuser
 
-# Document that the container listens on port 8000
 EXPOSE 8000
 
-# Container health probe used by Docker daemon and ECS container agent
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)" || exit 1
 
-# Execute entrypoint to run migrations and launch Uvicorn
 ENTRYPOINT ["/app/entrypoint.sh"]

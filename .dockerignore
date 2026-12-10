@@ -22,6 +22,7 @@ __pycache__/
 
 # Testing and coverage
 tests/
+requirements-dev.txt
 .pytest_cache/
 .coverage
 htmlcov/
