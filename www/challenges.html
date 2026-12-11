@@ -596,6 +596,7 @@ function showBanner(msg, isError = false) {
   const banner = document.getElementById("status-banner");
   banner.textContent = msg;
   banner.className = "status-banner " + (isError ? "err" : "ok");
+  banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
   setTimeout(() => {
     if (banner.textContent === msg) {
       banner.className = "status-banner";
@@ -659,6 +660,10 @@ async function loadVault() {
 }
 
 function renderMyAccount(acc) {
+  const delSelfBtn = document.getElementById("btn-delete-my-account");
+  if (delSelfBtn) {
+    delSelfBtn.style.display = acc && acc.isFounderAdmin ? "none" : "inline-flex";
+  }
   const isAdmin = acc.role === "admin";
   const roleLabel = isAdmin ? "Dari Admin" : "Dari Participant";
   const roleClass = isAdmin ? "pill pill-admin" : "pill pill-participant";
@@ -771,7 +776,7 @@ function renderRegisteredUsers() {
     }
     const delBtn = row.querySelector(".js-delete-btn");
     if (delBtn) {
-      delBtn.addEventListener("click", () => deleteAccount(u.id, u.name));
+      delBtn.addEventListener("click", () => deleteAccount(u.id, u.name, delBtn));
     }
     listEl.appendChild(row);
   });
@@ -871,13 +876,18 @@ async function changeUserRole(userId, newRole, userName) {
   }
 }
 
-async function deleteAccount(userId, userName) {
+async function deleteAccount(userId, userName, btnEl) {
   const isSelf = currentAccount && currentAccount.id === userId;
   const promptText = isSelf
     ? `Delete your own account "${userName}" (${userId}) and all your stats? You will be signed out. This cannot be undone.`
     : `Delete account "${userName}" (${userId}) and all associated stats? This cannot be undone.`;
   if (!confirm(promptText)) return;
 
+  const origLabel = btnEl ? btnEl.textContent : "";
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Deleting...";
+  }
   try {
     const res = await fetch("/api/players/delete", {
       method: "POST",
@@ -903,6 +913,10 @@ async function deleteAccount(userId, userName) {
     await loadVault();
   } catch (err) {
     showBanner("Could not delete account: " + err.message, true);
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origLabel;
+    }
   }
 }
 

@@ -6,6 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy import String, cast, delete
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -24,6 +25,7 @@ from app.db.session import get_db
 from app.models.app_setting import AppSetting
 from app.models.game_stat import PlayerGameStat
 from app.models.player import Player
+from app.models.round import Round
 from app.services.auth_service import has_verified_google_sub
 from app.services.tournament_stats import (
     delete_player_tournament_stats,
@@ -313,6 +315,27 @@ def update_role(
     return {"ok": True, "player": _sanitize_player_view(p, current_admin, all_tstats)}
 
 
+def _delete_player_records(db: Session, player: Player) -> None:
+    """Delete a player and dependent rows without breaking on legacy UUID rounds.player_id."""
+    if isinstance(db, Session):
+        pid = player.id
+        db.query(PlayerGameStat).filter(PlayerGameStat.player_id == pid).delete(synchronize_session=False)
+        db.query(AppSetting).filter(AppSetting.updated_by_player_id == pid).update(
+            {AppSetting.updated_by_player_id: None},
+            synchronize_session=False,
+        )
+        # Cast rounds.player_id to text so legacy UUID schemas don't fail on string IDs like 'P2681'
+        for rnd in db.query(Round).filter(cast(Round.player_id, String) == pid).all():
+            db.delete(rnd)
+        db.flush()
+        db.execute(delete(Player).where(Player.id == pid))
+        db.expire_all()
+        db.commit()
+    else:
+        db.delete(player)
+        db.commit()
+
+
 @router.post("/delete")
 def delete_player(
     payload: PlayerDeleteRequest,
@@ -358,8 +381,7 @@ def delete_player(
     is_self_delete = current_player.id == p.id
     try:
         delete_player_tournament_stats(db, p.id)
-        db.delete(p)
-        db.commit()
+        _delete_player_records(db, p)
         logger.info(
             "Deleted player profile: target=%s actor=%s self_delete=%s",
             p.id,
