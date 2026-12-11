@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
+from app.models.app_setting import AppSetting
 from app.models.player import Player
 from app.models.security_state import RevokedSession, UsedGoogleToken
 
@@ -421,6 +422,22 @@ def get_current_player(
     pid = str(payload.get("pid") or "").strip()
     if not pid:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session identity.")
+
+    rev_marker = db.get(AppSetting, f"session_revoked_before_{pid}") if db is not None else None
+    if rev_marker and rev_marker.value:
+        try:
+            cutoff_epoch = int(float(str(rev_marker.value).strip()))
+            token_iat = int(payload.get("iat") or 0)
+            if token_iat <= cutoff_epoch:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Session has been revoked by security policy. Please sign in again.",
+                )
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session has been revoked by security policy. Please sign in again.",
+            )
 
     player = db.get(Player, pid)
     if not player or player.is_active is False:

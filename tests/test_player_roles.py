@@ -726,3 +726,29 @@ def test_production_founder_pins_require_p1835_and_verified_sub_and_preserve_gam
             assert https_client.get("/api/account/users").status_code == 200
     finally:
         app.dependency_overrides.clear()
+
+
+def test_session_revoked_before_marker_invalidates_demoted_admin_sessions(client: TestClient):
+    """Writing session_revoked_before_<pid> in app_settings revokes all prior sessions for demoted admins across tasks."""
+    import time
+
+    demoted = Player(
+        id="P9752",
+        name="Apekshakor",
+        email="apekshakor@dariai.tech",
+        role="participant",
+        google_id="105556667778889990001",
+    )
+    db = MockPlayerDB([demoted])
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        assert _login_with_google(
+            client, "105556667778889990001", "apekshakor@dariai.tech", "Apekshakor"
+        ).status_code == 200
+        assert client.get("/api/auth/me").status_code == 200
+
+        # Simulate transactional migration recording session_revoked_before_P9752 at NOW
+        db.add(AppSetting(key="session_revoked_before_P9752", value=str(int(time.time()) + 1), is_secret=False))
+        assert client.get("/api/auth/me").status_code == 401
+    finally:
+        app.dependency_overrides.clear()
