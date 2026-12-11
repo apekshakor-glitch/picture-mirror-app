@@ -9,7 +9,7 @@
   "containerDefinitions": [
     {
       "name": "dariai-picture-mirror-api",
-      "image": "568199007541.dkr.ecr.ap-south-2.amazonaws.com/dariai-picture-mirror@sha256:8fd1bbee088d6ac93324f53d9669ff08ba402b480667f2abf04c42111912251b",
+      "image": "568199007541.dkr.ecr.ap-south-2.amazonaws.com/dariai-picture-mirror@sha256:bb984fdbb39d97df5f26a8ff9e919d2f125c3d1f64ad4985bd7901e65c27c8a7",
       "essential": true,
       "portMappings": [
         {
