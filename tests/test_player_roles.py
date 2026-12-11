@@ -521,7 +521,7 @@ def test_bottom_nav_vault_admin_gating_and_session_flags(client):
     from pathlib import Path
 
     html = Path("www/index.html").read_text(encoding="utf-8")
-    assert 'id="nav-vault-link"' in html and "hidden>Vault</a>" in html
+    assert 'id="nav-vault-link"' not in html
     assert 'id="profile-vault-link-wrap" hidden' in html
     nav_match = re.search(r'<nav class="mobile-bottom-nav" id="mobile-bottom-nav" hidden>(.*?)</nav>', html, re.S)
     assert nav_match is not None
@@ -530,7 +530,7 @@ def test_bottom_nav_vault_admin_gating_and_session_flags(client):
     assert 'id="bottom-nav-vault" class="bottom-nav-item" data-nav="vault" hidden' in nav_match.group(1)
 
     app_js = Path("www/app.js").read_text(encoding="utf-8")
-    assert 'el("nav-vault-link").hidden = !isAdmin' in app_js
+    assert "nav-vault-link" not in app_js
     assert 'el("bottom-nav-vault").hidden = !isAdmin' in app_js
     assert 'el("profile-vault-link-wrap").hidden = !isAdmin' in app_js
 

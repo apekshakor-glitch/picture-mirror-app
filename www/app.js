@@ -1024,8 +1024,6 @@ function applyAdminGating() {
 
   if (el("bottom-nav-setup")) el("bottom-nav-setup").hidden = !isAdmin;
 
-  if (el("nav-vault-link")) el("nav-vault-link").hidden = !isAdmin;
-
   if (el("profile-vault-link-wrap")) el("profile-vault-link-wrap").hidden = !isAdmin;
 
   el("btn-goto-create-tournament").hidden = !isAdmin;
@@ -1964,9 +1962,6 @@ function showScreen(name) {
   }
   if (el("bottom-nav-setup")) {
     el("bottom-nav-setup").hidden = !isAdmin;
-  }
-  if (el("nav-vault-link")) {
-    el("nav-vault-link").hidden = !isAdmin || name === "identity";
   }
   if (el("profile-vault-link-wrap")) {
     el("profile-vault-link-wrap").hidden = !isAdmin;
