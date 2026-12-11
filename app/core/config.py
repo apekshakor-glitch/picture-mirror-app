@@ -81,6 +81,9 @@ class Settings(BaseSettings):
 
     # Google OAuth 2.0 & Session Security
     GOOGLE_CLIENT_ID: str = ""
+    AUTHORIZED_FOUNDER_EMAIL: str = "founder@dariai.tech"
+    AUTHORIZED_FOUNDER_GOOGLE_SUB: str = ""
+    AUTHORIZED_FOUNDER_PLAYER_ID: str = ""
     SESSION_SECRET_KEY: str = ""
     SESSION_TTL_SECONDS: int = 86400
     SESSION_COOKIE_NAME: str = "dariai_session"
@@ -144,7 +147,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        """Enforce mandatory SESSION_SECRET_KEY and non-wildcard CORS origins when APP_ENV=production."""
+        """Enforce mandatory SESSION_SECRET_KEY, non-wildcard CORS, and founder identity pinning in production."""
         if (self.APP_ENV or "").strip().lower() == "production":
             if not is_strong_session_secret(self.SESSION_SECRET_KEY):
                 raise ValueError(
@@ -153,6 +156,17 @@ class Settings(BaseSettings):
                 )
             if any(origin == "*" for origin in (self.CORS_ORIGINS or [])):
                 raise ValueError("Wildcard CORS_ORIGINS ('*') is not permitted in production.")
+            founder_email = (self.AUTHORIZED_FOUNDER_EMAIL or "").strip().lower()
+            if not founder_email or "@" not in founder_email:
+                raise ValueError("AUTHORIZED_FOUNDER_EMAIL must be configured to a valid email in production.")
+            founder_sub = (self.AUTHORIZED_FOUNDER_GOOGLE_SUB or "").strip()
+            if not (founder_sub.isdigit() and len(founder_sub) >= 10):
+                raise ValueError(
+                    "AUTHORIZED_FOUNDER_GOOGLE_SUB must be configured to the verified numeric Google subject ID in production."
+                )
+            founder_pid = (self.AUTHORIZED_FOUNDER_PLAYER_ID or "").strip()
+            if not founder_pid or any(tok in founder_pid.lower() for tok in _WEAK_SECRET_SUBSTRINGS):
+                raise ValueError("AUTHORIZED_FOUNDER_PLAYER_ID must be configured in production (e.g. P1835).")
         return self
 
     @field_validator("CORS_ORIGINS", mode="after")

@@ -9,10 +9,11 @@ import logging
 import os
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
 
 from app.api.routes.ai import router as ai_router
 from app.api.routes.auth import router as auth_router
@@ -21,9 +22,10 @@ from app.api.routes.health import router as health_router
 from app.api.routes.pictures import router as pictures_router
 from app.api.routes.players import router as players_router
 from app.api.routes.tournaments import router as tournaments_router
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
-from app.db.session import engine
+from app.core.security import get_current_player, is_verified_founder_admin
+from app.db.session import engine, get_db
 
 # Initialize settings and logging
 settings = get_settings()
@@ -137,6 +139,54 @@ def create_application() -> FastAPI:
     def terms_of_service_page():
         """Serve the public Terms of Service page without requiring authentication."""
         return FileResponse(os.path.join(www_dir, "terms-of-service.html"))
+
+    @app.api_route("/challenges.html", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/challenges", methods=["GET", "HEAD"], include_in_schema=False)
+    def vault_page(
+        request: Request,
+        db: Session = Depends(get_db),
+        app_settings: Settings = Depends(get_settings),
+    ):
+        """Serve the Vault page strictly to the verified founder administrator."""
+        try:
+            current_player = get_current_player(request, db=db, settings=app_settings)
+        except HTTPException as exc:
+            denied_html = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>DaRI AI — Sign In Required</title></head>"
+                "<body style='background:#16110a;color:#f6ead2;font-family:sans-serif;padding:48px;text-align:center;'>"
+                "<h1>Authentication Required</h1>"
+                "<p>Vault access requires signing in with the verified DaRI AI founder account.</p>"
+                "<p><a href='/' style='color:#d89d3a;'>&larr; Back to DaRI AI</a></p>"
+                "</body></html>"
+            )
+            return HTMLResponse(
+                content=denied_html,
+                status_code=exc.status_code,
+                headers={"Cache-Control": "no-store, private"},
+            )
+
+        if not is_verified_founder_admin(current_player, app_settings):
+            forbidden_html = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>DaRI AI — Access Denied</title></head>"
+                "<body style='background:#16110a;color:#f6ead2;font-family:sans-serif;padding:48px;text-align:center;'>"
+                "<h1>403 — Access Denied</h1>"
+                "<p>Permission denied: Vault is restricted exclusively to the verified DaRI AI founder administrator.</p>"
+                "<p><a href='/' style='color:#d89d3a;'>&larr; Back to DaRI AI</a></p>"
+                "</body></html>"
+            )
+            return HTMLResponse(
+                content=forbidden_html,
+                status_code=status.HTTP_403_FORBIDDEN,
+                headers={"Cache-Control": "no-store, private"},
+            )
+
+        return FileResponse(
+            os.path.join(www_dir, "challenges.html"),
+            media_type="text/html",
+            headers={"Cache-Control": "no-store, private"},
+        )
 
     if os.path.exists(www_dir):
         app.mount("/", StaticFiles(directory=www_dir, html=True), name="static")

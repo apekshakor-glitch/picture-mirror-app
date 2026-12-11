@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.config import Settings, get_settings
 from app.core.security import (
     clear_session_cookies,
+    is_authorized_founder_identity,
+    is_verified_founder_admin,
     require_admin_mutating_player,
     require_authenticated_mutating_player,
     require_authenticated_player,
@@ -19,6 +21,7 @@ from app.core.security import (
     revoke_session_token,
 )
 from app.db.session import get_db
+from app.models.app_setting import AppSetting
 from app.models.game_stat import PlayerGameStat
 from app.models.player import Player
 from app.services.auth_service import has_verified_google_sub
@@ -57,15 +60,14 @@ class PlayerDeleteRequest(BaseModel):
 
 
 def _other_active_admins_exist(db: Session, exclude_player_id: str) -> bool:
-    """Lock admin rows in deterministic order and verify at least one other active admin exists."""
+    """Lock admin rows in deterministic order and verify another verified founder admin exists."""
     q = db.query(Player).filter(Player.role == "admin").order_by(Player.id.asc())
     if hasattr(q, "with_for_update"):
         q = q.with_for_update()
     admins = q.all()
     return any(
-        getattr(a, "role", None) == "admin"
-        and a.id != exclude_player_id
-        and a.is_active is not False
+        a.id != exclude_player_id
+        and is_verified_founder_admin(a)
         for a in admins
     )
 
@@ -84,7 +86,7 @@ def _gaming_profile_view(player: Player, all_tstats: dict) -> dict:
 def _sanitize_player_view(player: Player, viewer: Player, all_tstats: dict) -> dict:
     """Return player dictionary, redacting email/googleId for other non-admin viewers."""
     data = player.to_dict(all_tstats)
-    if viewer.id != player.id and viewer.role != "admin":
+    if viewer.id != player.id and not is_verified_founder_admin(viewer):
         data["email"] = None
         data["googleId"] = None
     return data
@@ -183,7 +185,7 @@ def record_event(
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
-    if current_player.id != p.id and current_player.role != "admin":
+    if current_player.id != p.id and not is_verified_founder_admin(current_player):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Permission denied: You can only record events for your own player profile.",
@@ -284,8 +286,26 @@ def update_role(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cannot promote an unverified account to administrator. Complete Google OAuth verification first.",
         )
+    if target_role == "admin" and not is_authorized_founder_identity(p):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Permission denied: Only the verified founder account (founder@dariai.tech) can hold the Dari Admin role.",
+        )
 
+    was_admin = p.role == "admin"
     p.role = target_role
+    if was_admin and target_role != "admin":
+        history_key = f"admin_history_{p.id}"
+        if db.get(AppSetting, history_key) is None:
+            db.add(
+                AppSetting(
+                    key=history_key,
+                    value="demoted_from_admin",
+                    is_secret=False,
+                    updated_by_player_id=current_admin.id,
+                )
+            )
     db.commit()
     db.refresh(p)
 
@@ -316,7 +336,7 @@ def delete_player(
     if not p:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
-    if current_player.role != "admin" and current_player.id != p.id:
+    if not is_verified_founder_admin(current_player) and current_player.id != p.id:
         logger.warning(
             "Forbidden delete attempt: actor=%s role=%s target=%s",
             current_player.id,

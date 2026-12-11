@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import secrets
 import time
 from typing import Any, Dict, Optional, Tuple
@@ -463,14 +464,63 @@ def require_authenticated_mutating_player(
     return current_player
 
 
+LEGACY_SIMULATED_GOOGLE_ID_RE = re.compile(r"^google-\d+$")
+
+
+def is_legacy_simulated_google_id(google_id: Optional[str]) -> bool:
+    """Return True if google_id matches a legacy simulated placeholder (e.g. 'google-1850461449')."""
+    return bool(google_id and LEGACY_SIMULATED_GOOGLE_ID_RE.match(google_id.strip()))
+
+
+def has_verified_google_sub(google_id: Optional[str]) -> bool:
+    """Return True only when google_id is a non-empty genuine Google subject identifier."""
+    clean = (google_id or "").strip()
+    return bool(clean and not is_legacy_simulated_google_id(clean))
+
+
+def is_authorized_founder_identity(
+    player: Optional[Player],
+    settings: Optional[Settings] = None,
+) -> bool:
+    """Return True only when player holds a genuine verified Google identity matching the authorized founder."""
+    if not player or player.is_active is False:
+        return False
+    if not has_verified_google_sub(player.google_id):
+        return False
+    resolved = settings or get_settings()
+    authorized_email = (resolved.AUTHORIZED_FOUNDER_EMAIL or "founder@dariai.tech").strip().lower()
+    player_email = (player.email or "").strip().lower()
+    if not authorized_email or player_email != authorized_email:
+        return False
+    pinned_sub = (resolved.AUTHORIZED_FOUNDER_GOOGLE_SUB or "").strip()
+    pinned_pid = (resolved.AUTHORIZED_FOUNDER_PLAYER_ID or "").strip()
+    is_production = (resolved.APP_ENV or "").strip().lower() == "production"
+    if is_production and (not pinned_sub or not pinned_pid):
+        return False
+    if pinned_sub and (player.google_id or "").strip() != pinned_sub:
+        return False
+    if pinned_pid and (player.id or "").strip() != pinned_pid:
+        return False
+    return True
+
+
+def is_verified_founder_admin(
+    player: Optional[Player],
+    settings: Optional[Settings] = None,
+) -> bool:
+    """Return True ONLY when player is active, holds the admin role, and is verified as the founder account."""
+    return bool(player and player.role == "admin" and is_authorized_founder_identity(player, settings))
+
+
 def require_admin_player(
     current_player: Player = Depends(get_current_player),
+    settings: Settings = Depends(get_settings),
 ) -> Player:
-    """Dependency requiring an authenticated admin for read endpoints."""
-    if current_player.role != "admin":
+    """Dependency requiring the verified founder administrator for admin read endpoints."""
+    if not is_verified_founder_admin(current_player, settings):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Permission denied: Only Dari Admin users can perform this action.",
+            detail="Permission denied: Only the verified founder administrator can perform this action.",
         )
     return current_player
 
@@ -478,11 +528,12 @@ def require_admin_player(
 def require_admin_mutating_player(
     _csrf: None = Depends(require_csrf),
     current_player: Player = Depends(get_current_player),
+    settings: Settings = Depends(get_settings),
 ) -> Player:
-    """Dependency requiring an authenticated admin and CSRF token for mutating endpoints."""
-    if current_player.role != "admin":
+    """Dependency requiring the verified founder administrator and CSRF token for mutating endpoints."""
+    if not is_verified_founder_admin(current_player, settings):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Permission denied: Only Dari Admin users can perform this action.",
+            detail="Permission denied: Only the verified founder administrator can perform this action.",
         )
     return current_player

@@ -9,7 +9,7 @@
   "containerDefinitions": [
     {
       "name": "dariai-picture-mirror-api",
-      "image": "568199007541.dkr.ecr.ap-south-2.amazonaws.com/dariai-picture-mirror@sha256:9bee49fdc37a033e64d38afb5aba7d44f3e1f332f1cf483fe2b3ac8cbb1e692e",
+      "image": "568199007541.dkr.ecr.ap-south-2.amazonaws.com/dariai-picture-mirror@sha256:8fd1bbee088d6ac93324f53d9669ff08ba402b480667f2abf04c42111912251b",
       "essential": true,
       "portMappings": [
         {
@@ -30,6 +30,9 @@
         { "name": "AWS_REGION", "value": "ap-south-2" },
         { "name": "S3_BUCKET_NAME", "value": "dari-ai-picture-mirror-dev" },
         { "name": "GOOGLE_CLIENT_ID", "value": "354396877619-0u493kiqj3mi16e6mlcu2gq5octqk4ba.apps.googleusercontent.com" },
+        { "name": "AUTHORIZED_FOUNDER_EMAIL", "value": "founder@dariai.tech" },
+        { "name": "AUTHORIZED_FOUNDER_GOOGLE_SUB", "value": "100710738268802576074" },
+        { "name": "AUTHORIZED_FOUNDER_PLAYER_ID", "value": "P1835" },
         { "name": "CORS_ORIGINS", "value": "https://dariai.in" },
         { "name": "SESSION_TTL_SECONDS", "value": "86400" },
         { "name": "SKIP_DB_MIGRATIONS", "value": "true" }

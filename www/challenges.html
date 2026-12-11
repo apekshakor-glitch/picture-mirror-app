@@ -632,17 +632,25 @@ async function loadVault() {
     }
 
     currentAccount = meData.account;
+    const isFounderAdmin = (
+      currentAccount.canAccessVault === true
+      && currentAccount.isFounderAdmin === true
+      && currentAccount.googleVerified === true
+      && currentAccount.role === "admin"
+    );
+    if (!isFounderAdmin) {
+      currentAccount = null;
+      showBanner("Permission denied: Vault access is restricted exclusively to the verified founder administrator.", true);
+      return;
+    }
+
     renderMyAccount(currentAccount);
     accountEl.style.display = "block";
     challengeSection.style.display = "block";
 
-    const isAdmin = currentAccount.role === "admin";
-    document.getElementById("challenge-admin-toolbar").style.display = isAdmin ? "flex" : "none";
-
-    if (isAdmin) {
-      await loadRegisteredUsers();
-      adminUsersEl.style.display = "block";
-    }
+    document.getElementById("challenge-admin-toolbar").style.display = "flex";
+    await loadRegisteredUsers();
+    adminUsersEl.style.display = "block";
 
     await loadChallenges();
   } catch (err) {
@@ -727,7 +735,8 @@ function renderRegisteredUsers() {
     const isAdmin = u.role === "admin";
     const isSelf = currentAccount && currentAccount.id === u.id;
     const isVerified = Boolean(u.googleVerified);
-    const nextRole = isAdmin ? "participant" : "admin";
+    const isFounderAdmin = Boolean(u.isFounderAdmin);
+    const nextRole = "participant";
     const verText = isVerified
       ? "✓ Google Verified"
       : (u.legacyUnverified ? "Legacy ID — Not Verified" : "Unlinked — Recovery Required");
@@ -740,6 +749,7 @@ function renderRegisteredUsers() {
           <span class="mono">(${escapeHtml(u.id)})</span>
           <span class="pill ${isAdmin ? "pill-admin" : "pill-participant"}">${isAdmin ? "Dari Admin" : "Dari Participant"}</span>
           <span class="pill ${isVerified ? "pill-verified" : "pill-unlinked"}">${verText}</span>
+          ${(isAdmin && !isFounderAdmin) ? `<span class="pill pill-unlinked">Unauthorized Admin</span>` : ""}
         </div>
         <div class="user-meta">
           ${escapeHtml(u.email || "—")} &middot; Last active: ${escapeHtml(formatTimestamp(u.lastActiveAt))}
@@ -747,8 +757,8 @@ function renderRegisteredUsers() {
       </div>
       <div class="user-actions">
         ${!isVerified ? `<button type="button" class="btn btn-primary btn-sm js-recovery-btn">Issue Recovery Code</button>` : ""}
-        ${(isAdmin || isVerified) ? `<button type="button" class="btn btn-sm js-role-btn">${isAdmin ? "Make Participant" : "Make Admin"}</button>` : ""}
-        <button type="button" class="btn btn-danger btn-sm js-delete-btn">${isSelf ? "Delete My Account" : "Delete Account"}</button>
+        ${(isAdmin && !isFounderAdmin) ? `<button type="button" class="btn btn-sm js-role-btn">Convert to Participant</button>` : ""}
+        ${!isFounderAdmin ? `<button type="button" class="btn btn-danger btn-sm js-delete-btn">${isSelf ? "Delete My Account" : "Delete Account"}</button>` : ""}
       </div>
     `;
     const recBtn = row.querySelector(".js-recovery-btn");
@@ -759,7 +769,10 @@ function renderRegisteredUsers() {
     if (roleBtn) {
       roleBtn.addEventListener("click", () => changeUserRole(u.id, nextRole, u.name));
     }
-    row.querySelector(".js-delete-btn").addEventListener("click", () => deleteAccount(u.id, u.name));
+    const delBtn = row.querySelector(".js-delete-btn");
+    if (delBtn) {
+      delBtn.addEventListener("click", () => deleteAccount(u.id, u.name));
+    }
     listEl.appendChild(row);
   });
 }

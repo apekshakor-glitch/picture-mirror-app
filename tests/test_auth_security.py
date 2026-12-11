@@ -173,54 +173,57 @@ def test_missing_forged_expired_wrong_aud_issuer_unverified_tokens_rejected(clie
 
 
 def test_no_auto_link_by_email_and_secure_link_preserves_admin_role(client: TestClient):
-    """Existing unlinked account cannot be hijacked solely by matching email; requires secure link code."""
-    legacy_admin = Player(
-        id="P_ADMIN_LEGACY",
-        name="Legacy Admin",
-        email="legacy.admin@gmail.com",
+    """Existing unlinked account cannot be hijacked solely by matching email; requires verified founder link code."""
+    legacy_founder = Player(
+        id="P1835",
+        name="Founder Legacy",
+        email="founder@dariai.tech",
         role="admin",
         google_id=None,
     )
-    active_admin = Player(
+    bootstrap_admin = Player(
         id="P_ADMIN_ACTIVE",
-        name="Active Admin",
-        email="active.admin@gmail.com",
+        name="Bootstrap Admin",
+        email="bootstrap.admin@dariai.tech",
         role="admin",
         google_id="sub-active-admin",
     )
-    db = MockPlayerDB([legacy_admin, active_admin])
+    db = MockPlayerDB([legacy_founder, bootstrap_admin])
     app.dependency_overrides[get_db] = lambda: db
     try:
-        # Attempt to log into legacy_admin via matching email without prior sub link -> 409 blocked
-        legacy_claims = _make_claims(sub="sub-legacy-google", email="legacy.admin@gmail.com")
+        # Attempt to log into unlinked founder via matching email without prior sub link -> 409 blocked
+        legacy_claims = _make_claims(sub="100710738268802576074", email="founder@dariai.tech", hd="dariai.tech")
         with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=legacy_claims):
             blocked = client.post("/api/auth/google", json={"credential": "legacy.jwt"})
         assert blocked.status_code == 409
-        assert legacy_admin.google_id is None
+        assert legacy_founder.google_id is None
 
-        # Active admin logs in and issues one-time link code for legacy_admin
-        admin_claims = _make_claims(sub="sub-active-admin", email="active.admin@gmail.com")
-        with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=admin_claims):
-            assert client.post("/api/auth/google", json={"credential": "admin.jwt"}).status_code == 200
-        csrf = client.cookies.get("dariai_csrf")
-        code_res = client.post(
-            "/api/auth/link-code",
-            json={"player_id": "P_ADMIN_LEGACY"},
-            headers={"X-CSRF-Token": csrf},
-        )
-        assert code_res.status_code == 200
-        link_code = code_res.json()["link_code"]
+        # Authorized bootstrap admin issues one-time link code for legacy_founder
+        settings = get_settings()
+        with patch.object(settings, "AUTHORIZED_FOUNDER_EMAIL", "bootstrap.admin@dariai.tech"):
+            admin_claims = _make_claims(sub="sub-active-admin", email="bootstrap.admin@dariai.tech", hd="dariai.tech")
+            with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=admin_claims):
+                assert client.post("/api/auth/google", json={"credential": "admin.jwt"}).status_code == 200
+            csrf = client.cookies.get("dariai_csrf")
+            code_res = client.post(
+                "/api/auth/link-code",
+                json={"player_id": "P1835"},
+                headers={"X-CSRF-Token": csrf},
+            )
+            assert code_res.status_code == 200
+            link_code = code_res.json()["link_code"]
 
-        # Link using verified Google token + one-time code -> binds sub & preserves admin role
+        # Link using verified Google token + one-time code -> binds sub & preserves founder admin role
         with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=legacy_claims):
             link_res = client.post(
                 "/api/auth/link-google",
                 json={"credential": "legacy.jwt", "link_code": link_code},
             )
         assert link_res.status_code == 200
-        assert link_res.json()["player"]["id"] == "P_ADMIN_LEGACY"
+        assert link_res.json()["player"]["id"] == "P1835"
         assert link_res.json()["player"]["role"] == "admin"
-        assert legacy_admin.google_id == "sub-legacy-google"
+        assert link_res.json()["player"]["isFounderAdmin"] is True
+        assert legacy_founder.google_id == "100710738268802576074"
 
         # Single-use code cannot be replayed
         with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=legacy_claims):
@@ -750,7 +753,8 @@ def test_real_postgres_concurrent_recovery_code_consumption():
         )
         setup_db.add_all([admin, target])
         setup_db.commit()
-        raw_code = create_google_link_code(setup_db, target_player=target, created_by_admin=admin)
+        with patch.object(get_settings(), "AUTHORIZED_FOUNDER_EMAIL", admin.email):
+            raw_code = create_google_link_code(setup_db, target_player=target, created_by_admin=admin)
     finally:
         setup_db.close()
 
@@ -889,15 +893,15 @@ def test_v6_legacy_one_time_recovery_and_privileged_takeover_block(client: TestC
 
     admin = Player(
         id="P8608",
-        name="Verified Admin",
-        email="verified.admin@dariai.tech",
+        name="Founder Admin",
+        email="founder@dariai.tech",
         role="admin",
         google_id="100710738268802576074",
     )
     legacy_admin = Player(
         id="P1835",
-        name="Founder Legacy Admin",
-        email="founder@dariai.tech",
+        name="Privileged Legacy",
+        email="privileged.legacy@dariai.tech",
         role="admin",
         google_id="google-1900001835",
         game_stats=[PlayerGameStat(player_id="P1835", game="prompt-mirror", level=1, rounds_played=12, high_score=98)],
@@ -916,7 +920,7 @@ def test_v6_legacy_one_time_recovery_and_privileged_takeover_block(client: TestC
         # 1. Privileged legacy account refuses email-only auto-login and flags isPrivileged=True
         with patch(
             "app.core.security.google_id_token.verify_oauth2_token",
-            return_value=_make_claims(sub="111222333444555666777", email="founder@dariai.tech", hd="dariai.tech"),
+            return_value=_make_claims(sub="111222333444555666777", email="privileged.legacy@dariai.tech", hd="dariai.tech"),
         ):
             r_priv = client.post("/api/auth/google", json={"credential": "founder.attempt.jwt"})
         assert r_priv.status_code == 409
@@ -937,10 +941,10 @@ def test_v6_legacy_one_time_recovery_and_privileged_takeover_block(client: TestC
         assert part_body["recoveryRequired"] is True
         assert part_body["isPrivileged"] is False
 
-        # 3. Verified admin issues one-time recovery code for P3971
+        # 3. Verified founder admin issues one-time recovery code for P3971
         with patch(
             "app.core.security.google_id_token.verify_oauth2_token",
-            return_value=_make_claims(sub="100710738268802576074", email="verified.admin@dariai.tech", hd="dariai.tech"),
+            return_value=_make_claims(sub="100710738268802576074", email="founder@dariai.tech", hd="dariai.tech"),
         ):
             assert client.post("/api/auth/google", json={"credential": "admin.login.jwt"}).status_code == 200
         admin_csrf = client.cookies.get("dariai_csrf")
@@ -981,12 +985,18 @@ def test_v6_legacy_one_time_recovery_and_privileged_takeover_block(client: TestC
             assert direct_res.json()["isNew"] is False
             assert direct_res.json()["player"]["id"] == "P3971"
             assert direct_res.json()["player"]["games"]["prompt-mirror"]["solo"]["played"] == 4
+            assert fresh_client.get("/challenges.html").status_code == 403
 
-        # 6. UI cleanup check: no Google onboarding modal remains in index.html; Vault has recovery filter
+        # 6. UI cleanup check: no Google onboarding modal in index.html; Vault accessible only to verified founder admin
         index_html = client.get("/")
         assert index_html.status_code == 200
         assert "modal-google-onboarding" not in index_html.text
 
+        with patch(
+            "app.core.security.google_id_token.verify_oauth2_token",
+            return_value=_make_claims(sub="100710738268802576074", email="founder@dariai.tech", hd="dariai.tech"),
+        ):
+            assert client.post("/api/auth/google", json={"credential": "admin.vault.jwt"}).status_code == 200
         vault_html = client.get("/challenges.html")
         assert vault_html.status_code == 200
         assert "admin-user-filter" in vault_html.text
@@ -1367,3 +1377,46 @@ def test_real_postgres_v7_affected_gmail_participant_fixture_end_to_end(client: 
         finally:
             cleanup_db.close()
         pg_engine.dispose()
+
+
+def test_v9_demoted_legacy_gmail_admins_blocked_from_option_a_auto_link(client: TestClient):
+    """Demoted legacy admins (e.g. P1471, P9030) recorded in admin_history must NEVER auto-link via Gmail Option A."""
+    import json
+
+    demoted_gmail_1 = Player(
+        id="P1471",
+        name="Nitharshana",
+        email="nitharshana@gmail.com",
+        role="participant",
+        google_id="google-1471000001",
+    )
+    demoted_gmail_2 = Player(
+        id="P9030",
+        name="Sindhiyaus",
+        email="sindhiyaus@gmail.com",
+        role="participant",
+        google_id="google-9030000002",
+    )
+    hist_marker_1 = AppSetting(key="admin_history_P1471", value="demoted_from_admin", is_secret=False)
+    demoted_list = AppSetting(key="demoted_admin_player_ids", value=json.dumps(["P9030"]), is_secret=False)
+    db = MockPlayerDB(
+        [demoted_gmail_1, demoted_gmail_2],
+        settings={hist_marker_1.key: hist_marker_1, demoted_list.key: demoted_list},
+    )
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        for pid, email, old_sub, new_sub in [
+            ("P1471", "nitharshana@gmail.com", "google-1471000001", "105111222333444555111"),
+            ("P9030", "sindhiyaus@gmail.com", "google-9030000002", "105111222333444555222"),
+        ]:
+            claims = _make_claims(sub=new_sub, email=email)
+            with patch("app.core.security.google_id_token.verify_oauth2_token", return_value=claims):
+                res = client.post("/api/auth/google", json={"credential": f"{pid}.jwt"})
+            assert res.status_code == 409
+            body = res.json()
+            assert body["recoveryRequired"] is True
+            assert body["recoveryReason"] == "admin_history"
+            target = db.get(Player, pid)
+            assert target.google_id == old_sub
+    finally:
+        app.dependency_overrides.clear()

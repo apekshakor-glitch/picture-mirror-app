@@ -16,6 +16,7 @@ from app.core.security import (
     consume_google_token_jti,
     create_pending_signup_token,
     enforce_authoritative_email_policy,
+    is_verified_founder_admin,
     issue_session_cookies,
     require_admin_mutating_player,
     require_admin_player,
@@ -81,9 +82,17 @@ def get_google_config(settings: Settings = Depends(get_settings)):
     return {"ok": True, "clientId": settings.get_google_client_id()}
 
 
-def _session_player_payload(player: Player, all_tstats: dict) -> dict:
+def _session_player_payload(
+    player: Player,
+    all_tstats: dict,
+    settings: Optional[Settings] = None,
+) -> dict:
     """Serialize player gaming profile along with server-verified session status flags."""
     player_dict = player.to_dict(all_tstats)
+    is_founder_admin = is_verified_founder_admin(player, settings)
+    player_dict["role"] = "admin" if is_founder_admin else "participant"
+    player_dict["isFounderAdmin"] = is_founder_admin
+    player_dict["canAccessVault"] = is_founder_admin
     player_dict["googleVerified"] = has_verified_google_sub(player.google_id)
     player_dict["legacyUnverified"] = is_legacy_simulated_google_id(player.google_id)
     player_dict["isActive"] = player.is_active is not False
@@ -127,7 +136,7 @@ def _complete_verified_login(
     return {
         "ok": True,
         "isNew": is_new,
-        "player": _session_player_payload(player, all_tstats),
+        "player": _session_player_payload(player, all_tstats, settings),
         "message": msg,
     }
 
@@ -414,13 +423,21 @@ def generate_link_code_endpoint(
     }
 
 
-def _account_summary(player: Player) -> dict:
+def _account_summary(
+    player: Player,
+    settings: Optional[Settings] = None,
+    *,
+    include_raw_role: bool = False,
+) -> dict:
     """Serialize account identity & verification metadata for the Vault account panel."""
+    is_founder_admin = is_verified_founder_admin(player, settings)
     return {
         "id": player.id,
         "name": player.name,
         "email": player.email,
-        "role": player.role,
+        "role": player.role if include_raw_role else ("admin" if is_founder_admin else "participant"),
+        "isFounderAdmin": is_founder_admin,
+        "canAccessVault": is_founder_admin,
         "avatar": player.avatar_url,
         "authProvider": player.auth_provider,
         "googleVerified": has_verified_google_sub(player.google_id),
@@ -435,32 +452,35 @@ def _account_summary(player: Player) -> dict:
 def get_me(
     db: Session = Depends(get_db),
     current_player: Player = Depends(require_authenticated_player),
+    settings: Settings = Depends(get_settings),
 ):
     """Return the currently authenticated player's profile from the verified session cookie."""
     current_player.last_active_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(current_player)
     all_tstats = get_all_tournament_stats(db)
-    player_dict = _session_player_payload(current_player, all_tstats)
-    return {"ok": True, "player": player_dict, "account": _account_summary(current_player)}
+    player_dict = _session_player_payload(current_player, all_tstats, settings)
+    return {"ok": True, "player": player_dict, "account": _account_summary(current_player, settings)}
 
 
 @router.get("/account/me")
 def get_account_me(
     current_player: Player = Depends(require_authenticated_player),
+    settings: Settings = Depends(get_settings),
 ):
     """Return only the authenticated user's own account identity & verification status."""
-    return {"ok": True, "account": _account_summary(current_player)}
+    return {"ok": True, "account": _account_summary(current_player, settings)}
 
 
 @router.get("/account/users")
 def list_registered_accounts(
     db: Session = Depends(get_db),
     _current_admin: Player = Depends(require_admin_player),
+    settings: Settings = Depends(get_settings),
 ):
-    """Admin-only endpoint listing registered user accounts for Vault management."""
+    """Founder-admin-only endpoint listing registered user accounts for Vault management."""
     users = db.query(Player).order_by(Player.name.asc()).all()
-    return {"ok": True, "users": [_account_summary(u) for u in users]}
+    return {"ok": True, "users": [_account_summary(u, settings, include_raw_role=True) for u in users]}
 
 
 @router.post("/auth/logout")

@@ -95,15 +95,43 @@ def test_production_requires_strong_session_secret_and_no_wildcard_cors() -> Non
         APP_ENV="production",
         SESSION_SECRET_KEY="X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3",
         CORS_ORIGINS="https://dariai.in",
+        AUTHORIZED_FOUNDER_EMAIL="founder@dariai.tech",
+        AUTHORIZED_FOUNDER_GOOGLE_SUB="100710738268802576074",
+        AUTHORIZED_FOUNDER_PLAYER_ID="P1835",
     )
     assert ok_settings.get_session_secret() == "X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3"
     assert ok_settings.CORS_ORIGINS == ["https://dariai.in"]
+    assert ok_settings.AUTHORIZED_FOUNDER_GOOGLE_SUB == "100710738268802576074"
+    assert ok_settings.AUTHORIZED_FOUNDER_PLAYER_ID == "P1835"
+
+    # Production must reject missing/placeholder/legacy AUTHORIZED_FOUNDER_GOOGLE_SUB or AUTHORIZED_FOUNDER_PLAYER_ID
+    for bad_sub in ["", "google-123456", "replace_with_sub", "12345"]:
+        with pytest.raises(ValidationError):
+            Settings(
+                APP_ENV="production",
+                SESSION_SECRET_KEY="X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3",
+                CORS_ORIGINS="https://dariai.in",
+                AUTHORIZED_FOUNDER_GOOGLE_SUB=bad_sub,
+                AUTHORIZED_FOUNDER_PLAYER_ID="P1835",
+            )
+
+    with pytest.raises(ValidationError):
+        Settings(
+            APP_ENV="production",
+            SESSION_SECRET_KEY="X8$kL9#pQ2mV7!nR4vW6yZ1cB5tH0jD3",
+            CORS_ORIGINS="https://dariai.in",
+            AUTHORIZED_FOUNDER_GOOGLE_SUB="100710738268802576074",
+            AUTHORIZED_FOUNDER_PLAYER_ID="",
+        )
 
     # AWS Secrets Manager JSON wrapper containing SESSION_SECRET_KEY is safely unwrapped
     json_wrapped = Settings(
         APP_ENV="production",
         SESSION_SECRET_KEY='{"SESSION_SECRET_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}',
         CORS_ORIGINS="https://dariai.in,https://gaming.dariai.in",
+        AUTHORIZED_FOUNDER_EMAIL="founder@dariai.tech",
+        AUTHORIZED_FOUNDER_GOOGLE_SUB="100710738268802576074",
+        AUTHORIZED_FOUNDER_PLAYER_ID="P1835",
     )
     assert json_wrapped.get_session_secret() == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -112,4 +140,6 @@ def test_production_requires_strong_session_secret_and_no_wildcard_cors() -> Non
             APP_ENV="production",
             SESSION_SECRET_KEY='{"SESSION_SECRET_KEY": "too_short"}',
             CORS_ORIGINS="https://dariai.in",
+            AUTHORIZED_FOUNDER_GOOGLE_SUB="100710738268802576074",
+            AUTHORIZED_FOUNDER_PLAYER_ID="P1835",
         )

@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.security import (
+    is_verified_founder_admin,
     require_admin_mutating_player,
     require_authenticated_mutating_player,
     require_authenticated_player,
@@ -401,7 +402,7 @@ def join_tournament(
     current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Determines a player's current status and active match within a tournament."""
-    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+    if current_player.id != payload.playerId.strip() and not is_verified_founder_admin(current_player):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Permission denied: Cannot join a tournament as another player.",
@@ -523,7 +524,7 @@ def leave_tournament_lobby(
     current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Allows a signed-in player (or admin) to leave a tournament while it is still in the lobby phase."""
-    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+    if current_player.id != payload.playerId.strip() and not is_verified_founder_admin(current_player):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Permission denied: Cannot leave a tournament lobby as another player.",
@@ -676,7 +677,7 @@ def start_subround(
     current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Initializes a sub-round with target image and prompt. Concurrency-safe against dual client requests."""
-    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+    if current_player.id != payload.playerId.strip() and not is_verified_founder_admin(current_player):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Permission denied: Cannot start a match sub-round as another player.",
@@ -725,7 +726,7 @@ def submit_subround_prompt(
     current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Records a player's guess prompt during a match sub-round."""
-    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+    if current_player.id != payload.playerId.strip() and not is_verified_founder_admin(current_player):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Permission denied: Cannot submit a prompt as another player.",
@@ -776,7 +777,7 @@ def submit_subround_result(
     current_player: Player = Depends(require_authenticated_mutating_player),
 ):
     """Submits player score & recreation image. Calculates round and match winners once both players finish."""
-    if current_player.id != payload.playerId.strip() and current_player.role != "admin":
+    if current_player.id != payload.playerId.strip() and not is_verified_founder_admin(current_player):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Permission denied: Cannot submit match results as another player.",

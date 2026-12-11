@@ -96,7 +96,7 @@ def test_create_tournament_forbidden_for_participant():
 
 def test_create_tournament_succeeds_for_admin_and_auto_resolves_byes():
     """An admin can create a tournament, and round 0 byes auto-advance."""
-    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    admin = Player(id="P9", name="Admin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     db = MockTournamentDB([admin])
 
     bracket = [
@@ -134,7 +134,7 @@ def test_create_tournament_succeeds_for_admin_and_auto_resolves_byes():
 
 def test_join_tournament_states():
     """Tests player join state resolution: playing, waiting, eliminated, champion."""
-    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    admin = Player(id="P9", name="Admin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     db = MockTournamentDB([admin])
 
     bracket = [
@@ -176,7 +176,7 @@ def test_join_tournament_states():
 
 def test_subround_lifecycle_and_match_advancement():
     """Tests full match lifecycle: subround start, prompt submit, scoring, and winner advancement."""
-    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    admin = Player(id="P9", name="Admin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     db = MockTournamentDB([admin])
 
     bracket = [
@@ -264,7 +264,7 @@ def test_subround_lifecycle_and_match_advancement():
 
 def test_match_tiebreaker_flag():
     """Tests that tied score sets needsTiebreaker to True."""
-    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    admin = Player(id="P9", name="Admin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     db = MockTournamentDB([admin])
 
     bracket = [
@@ -298,7 +298,7 @@ def test_match_tiebreaker_flag():
 
 def test_list_tournaments_enriched_summary():
     """Verify list_tournaments includes frontend summary fields (playerCount, roundLabel, readyCount, championName)."""
-    admin = Player(id="P9", name="Admin", email="admin@test.com", role="admin")
+    admin = Player(id="P9", name="Admin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     db = MockTournamentDB([admin])
 
     bracket = [
@@ -330,7 +330,7 @@ def test_list_tournaments_enriched_summary():
 
 def test_lobby_join_leave_and_host_start_flow():
     """Verify creating an open lobby, dynamic player join/leave, admin-only start, and bracket generation."""
-    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    admin = Player(id="P9", name="HostAdmin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     p1 = Player(id="P1", name="Alice", email="a@test.com", role="participant")
     p2 = Player(id="P2", name="Bob", email="b@test.com", role="participant")
     p3 = Player(id="P3", name="Charlie", email="c@test.com", role="participant")
@@ -410,7 +410,7 @@ def test_lobby_join_leave_and_host_start_flow():
 
 def test_delete_tournament_admin_only():
     """Verify only admins can delete tournaments and deleted tournaments disappear from list."""
-    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    admin = Player(id="P9", name="HostAdmin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     participant = Player(id="P1", name="Alice", email="a@test.com", role="participant")
     db = MockTournamentDB([admin, participant])
 
@@ -446,7 +446,7 @@ def test_delete_tournament_admin_only():
 
 def test_active_subround_hides_prompt_until_done():
     """Verify get_match and get_tournament do not expose hiddenPrompt while subround is active."""
-    admin = Player(id="P9", name="HostAdmin", email="host@test.com", role="admin")
+    admin = Player(id="P9", name="HostAdmin", email="founder@dariai.tech", role="admin", google_id="100710738268802576074")
     p1 = Player(id="P1", name="Alice", email="a@test.com", role="participant")
     p2 = Player(id="P2", name="Bob", email="b@test.com", role="participant")
     db = MockTournamentDB([admin, p1, p2])

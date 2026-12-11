@@ -8,26 +8,23 @@ import secrets
 import time
 from typing import Any, Dict, Optional, Tuple
 
-LEGACY_SIMULATED_GOOGLE_ID_RE = re.compile(r"^google-\d+$")
-audit_logger = logging.getLogger("dariai_picture_mirror.auth.audit")
-
-
-def is_legacy_simulated_google_id(google_id: Optional[str]) -> bool:
-    """Return True if google_id matches a legacy simulated placeholder (e.g. 'google-1850461449')."""
-    return bool(google_id and LEGACY_SIMULATED_GOOGLE_ID_RE.match(google_id.strip()))
-
-
-def has_verified_google_sub(google_id: Optional[str]) -> bool:
-    """Return True only when google_id is a non-empty genuine Google subject identifier."""
-    clean = (google_id or "").strip()
-    return bool(clean and not is_legacy_simulated_google_id(clean))
-
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import consume_google_token_jti, hash_link_code, is_google_consumer_gmail, link_code_storage_key
+from app.core.config import get_settings
+from app.core.security import (
+    consume_google_token_jti,
+    has_verified_google_sub,
+    hash_link_code,
+    is_google_consumer_gmail,
+    is_legacy_simulated_google_id,
+    is_verified_founder_admin,
+    link_code_storage_key,
+)
 from app.models.app_setting import AppSetting
 from app.models.player import Player, generate_player_id
+
+audit_logger = logging.getLogger("dariai_picture_mirror.auth.audit")
 
 
 def get_player_by_email(db: Session, email: str) -> Optional[Player]:
@@ -53,9 +50,19 @@ def get_player_by_id(db: Session, player_id: str) -> Optional[Player]:
 
 
 def has_admin_privilege_history(db: Session, player: Player) -> bool:
-    """Return True if this player has historically authored/updated AppSetting admin configuration."""
+    """Return True if this player historically held admin privileges or updated AppSetting admin config."""
     if not player or not player.id:
         return False
+    if db.get(AppSetting, f"admin_history_{player.id}") is not None:
+        return True
+    demoted_setting = db.get(AppSetting, "demoted_admin_player_ids")
+    if demoted_setting and demoted_setting.value:
+        try:
+            ids = json.loads(demoted_setting.value)
+            if isinstance(ids, list) and player.id in [str(x).strip() for x in ids]:
+                return True
+        except Exception:
+            pass
     return (
         db.query(AppSetting)
         .filter(AppSetting.updated_by_player_id == player.id)
@@ -76,6 +83,11 @@ def evaluate_gmail_participant_auto_link(
         return False, "already_verified_sub"
     if player.role != "participant":
         return False, "privileged_role"
+    settings = get_settings()
+    authorized_email = (settings.AUTHORIZED_FOUNDER_EMAIL or "founder@dariai.tech").strip().lower()
+    pinned_pid = (settings.AUTHORIZED_FOUNDER_PLAYER_ID or "").strip()
+    if (player.email or "").strip().lower() == authorized_email or (pinned_pid and player.id == pinned_pid):
+        return False, "privileged_founder_account"
     if (player.openai_api_key or "").strip():
         return False, "holds_api_key"
     if has_admin_privilege_history(db, player):
@@ -191,8 +203,8 @@ def create_google_link_code(
     ttl_seconds: int = 900,
 ) -> str:
     """Create a single-use account-linking code for binding a Google sub to an unlinked Player."""
-    if not created_by_admin or created_by_admin.role != "admin":
-        raise PermissionError("Only admins can generate account-linking codes.")
+    if not is_verified_founder_admin(created_by_admin):
+        raise PermissionError("Only the verified founder administrator can generate account-linking codes.")
     raw_code = secrets.token_urlsafe(24)
     key = link_code_storage_key(raw_code)
     payload = {
@@ -327,8 +339,8 @@ def save_api_key(
     if not clean_key:
         return {"ok": False, "error": "API key cannot be empty."}
 
-    if not admin_player or admin_player.role != "admin":
-        return {"ok": False, "error": "Permission denied: Only admin users can configure API keys."}
+    if not is_verified_founder_admin(admin_player):
+        return {"ok": False, "error": "Permission denied: Only the verified founder administrator can configure API keys."}
 
     setting = db.get(AppSetting, "openai_api_key")
     if not setting:
@@ -363,8 +375,8 @@ def get_api_key(db: Session) -> Dict[str, Any]:
 
 def clear_api_key(db: Session, admin_player: Optional[Player] = None) -> Dict[str, Any]:
     """Clears the OpenAI API Key from the database (strictly restricted to authenticated admins)."""
-    if not admin_player or admin_player.role != "admin":
-        return {"ok": False, "error": "Permission denied: Only admin users can clear the API key."}
+    if not is_verified_founder_admin(admin_player):
+        return {"ok": False, "error": "Permission denied: Only the verified founder administrator can clear the API key."}
 
     admin_player.openai_api_key = None
 

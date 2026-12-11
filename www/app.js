@@ -831,6 +831,10 @@ const identity = {
 
   role: null, // "participant" | "admin"
 
+  isFounderAdmin: false,
+
+  canAccessVault: false,
+
   googleVerified: false,
 
   avatar: null,
@@ -961,7 +965,9 @@ function updateIdentityBadge() {
 
   }
 
-  const roleLabel = identity.role === "admin" ? "Dari Admin" : "Dari Participant";
+  const isFounderAdmin = isVerifiedAdmin();
+
+  const roleLabel = isFounderAdmin ? "Dari Admin" : "Dari Participant";
 
 
 
@@ -975,7 +981,7 @@ function updateIdentityBadge() {
 
   roleEl.textContent = roleLabel;
 
-  roleEl.classList.toggle("role-admin", identity.role === "admin");
+  roleEl.classList.toggle("role-admin", isFounderAdmin);
 
 
 
@@ -991,37 +997,36 @@ function updateIdentityBadge() {
 
   wingsRoleEl.textContent = roleLabel;
 
-  wingsRoleEl.classList.toggle("role-admin", identity.role === "admin");
+  wingsRoleEl.classList.toggle("role-admin", isFounderAdmin);
 
 }
 
 
 
-// Applies buttons/hints that depend on the CURRENT identity's role. Role
-
-// only ever changes via switchPlayer() (a fresh sign-in), so this only
-
-// needs to run once per identity rather than on every screen change.
-
+// Applies buttons/hints that depend on the CURRENT identity's verified founder admin status.
 function isVerifiedAdmin() {
-
-  return Boolean(identity.id && identity.role === "admin" && identity.googleVerified === true);
-
+  return Boolean(
+    identity.id
+    && identity.role === "admin"
+    && identity.googleVerified === true
+    && identity.isFounderAdmin === true
+    && identity.canAccessVault === true
+  );
 }
 
 function applyAdminGating() {
 
-  const isAdmin = identity.role === "admin";
-
-  const showVaultNav = isVerifiedAdmin();
+  const isAdmin = isVerifiedAdmin();
 
   if (el("btn-change-key")) el("btn-change-key").hidden = !isAdmin;
 
-  if (el("bottom-nav-vault")) el("bottom-nav-vault").hidden = !showVaultNav;
+  if (el("bottom-nav-vault")) el("bottom-nav-vault").hidden = !isAdmin;
 
   if (el("bottom-nav-setup")) el("bottom-nav-setup").hidden = !isAdmin;
 
-  if (el("nav-vault-link")) el("nav-vault-link").hidden = !identity.id;
+  if (el("nav-vault-link")) el("nav-vault-link").hidden = !isAdmin;
+
+  if (el("profile-vault-link-wrap")) el("profile-vault-link-wrap").hidden = !isAdmin;
 
   el("btn-goto-create-tournament").hidden = !isAdmin;
 
@@ -1047,13 +1052,24 @@ function applyIdentity(player) {
 
   const previousId = identity.id;
 
+  const isFounderAdmin = Boolean(
+    player.googleVerified === true
+    && player.isFounderAdmin === true
+    && player.canAccessVault === true
+    && player.role === "admin"
+  );
+
   identity.id = player.id;
 
   identity.name = player.name;
 
   identity.email = player.email || null;
 
-  identity.role = player.role === "admin" ? "admin" : "participant";
+  identity.role = isFounderAdmin ? "admin" : "participant";
+
+  identity.isFounderAdmin = isFounderAdmin;
+
+  identity.canAccessVault = isFounderAdmin;
 
   identity.googleVerified = player.googleVerified === true;
 
@@ -1107,13 +1123,29 @@ function startHeartbeat() {
 
       } else {
 
-        const nextRole = data.player.role === "admin" ? "admin" : "participant";
-
         const nextVerified = data.player.googleVerified === true;
 
-        if (identity.role !== nextRole || identity.googleVerified !== nextVerified) {
+        const nextFounderAdmin = Boolean(
+          nextVerified
+          && data.player.isFounderAdmin === true
+          && data.player.canAccessVault === true
+          && data.player.role === "admin"
+        );
+
+        const nextRole = nextFounderAdmin ? "admin" : "participant";
+
+        if (
+          identity.role !== nextRole
+          || identity.googleVerified !== nextVerified
+          || identity.isFounderAdmin !== nextFounderAdmin
+          || identity.canAccessVault !== nextFounderAdmin
+        ) {
 
           identity.role = nextRole;
+
+          identity.isFounderAdmin = nextFounderAdmin;
+
+          identity.canAccessVault = nextFounderAdmin;
 
           identity.googleVerified = nextVerified;
 
@@ -1162,6 +1194,10 @@ function handleSignedOutElsewhere() {
   identity.name = null;
 
   identity.role = null;
+
+  identity.isFounderAdmin = false;
+
+  identity.canAccessVault = false;
 
   identity.googleVerified = false;
 
@@ -1535,7 +1571,7 @@ async function processGoogleCredential(credential) {
 
       const hasKey = await loadServerApiKey();
 
-      if (!hasKey && identity.role === "admin") {
+      if (!hasKey && isVerifiedAdmin()) {
 
         showScreen("setup");
 
@@ -1613,7 +1649,7 @@ async function finishGoogleRecovery() {
     showAuthToast("Account Recovered", `Google account verified and linked for ${data.player.name}.`, "success");
     applyIdentity(data.player);
     const hasKey = await loadServerApiKey();
-    if (!hasKey && identity.role === "admin") {
+    if (!hasKey && isVerifiedAdmin()) {
       showScreen("setup");
     } else {
       showScreen("wings");
@@ -1671,6 +1707,10 @@ async function switchPlayer() {
 
   identity.role = null;
 
+  identity.isFounderAdmin = false;
+
+  identity.canAccessVault = false;
+
   identity.googleVerified = false;
 
   identity.avatar = null;
@@ -1709,7 +1749,7 @@ async function resumeIdentityOrPrompt() {
 
         const hasKey = await loadServerApiKey();
 
-        if (!hasKey && identity.role === "admin") {
+        if (!hasKey && isVerifiedAdmin()) {
 
           showScreen("setup");
 
@@ -1897,9 +1937,9 @@ function showScreen(name) {
     name = "identity";
   }
 
-  // Restrict screen-setup (API key configuration) to Dari Admins only
-  if (name === "setup" && identity.role !== "admin") {
-    console.warn("[Auth] Access to setup/API key configuration denied for non-admin role:", identity.role);
+  // Restrict screen-setup (API key configuration) to verified founder admin only
+  if (name === "setup" && !isVerifiedAdmin()) {
+    console.warn("[Auth] Access to setup/API key configuration denied for non-founder role:", identity.role);
     showScreen("hub");
     return;
   }
@@ -1912,7 +1952,7 @@ function showScreen(name) {
 
   if (target) target.classList.add("active");
 
-  const isAdmin = identity.role === "admin";
+  const isAdmin = isVerifiedAdmin();
   if (el("btn-change-key")) {
     el("btn-change-key").hidden = !isAdmin || name === "setup" || name === "identity";
   }
@@ -1920,13 +1960,16 @@ function showScreen(name) {
     el("mobile-bottom-nav").hidden = !identity.id || name === "identity";
   }
   if (el("bottom-nav-vault")) {
-    el("bottom-nav-vault").hidden = !isVerifiedAdmin();
+    el("bottom-nav-vault").hidden = !isAdmin;
   }
   if (el("bottom-nav-setup")) {
     el("bottom-nav-setup").hidden = !isAdmin;
   }
   if (el("nav-vault-link")) {
-    el("nav-vault-link").hidden = !identity.id || name === "identity";
+    el("nav-vault-link").hidden = !isAdmin || name === "identity";
+  }
+  if (el("profile-vault-link-wrap")) {
+    el("profile-vault-link-wrap").hidden = !isAdmin;
   }
 
   window.scrollTo(0, 0);
@@ -3186,8 +3229,8 @@ async function init() {
 
   if (el("btn-change-key")) {
     el("btn-change-key").addEventListener("click", () => {
-      if (identity.role !== "admin") {
-        alert("Permission denied: Only Dari Admin users can configure or change the API key.");
+      if (!isVerifiedAdmin()) {
+        alert("Permission denied: Only the verified founder administrator can configure or change the API key.");
         return;
       }
       el("input-api-key").value = "";
@@ -3345,7 +3388,7 @@ async function init() {
     el("btn-start-game-configured").addEventListener("click", () => {
 
       if (!state.apiKey) {
-        if (identity.role === "admin") {
+        if (isVerifiedAdmin()) {
           showScreen("setup");
         } else {
           alert("The arcade AI key is not yet configured. Please contact an administrator.");
@@ -3426,7 +3469,7 @@ async function init() {
           window.location.href = "challenges.html";
           return;
         }
-        if (navTarget === "setup" && identity.role !== "admin") {
+        if (navTarget === "setup" && !isVerifiedAdmin()) {
           return;
         }
         if (navTarget === "player-profiles") renderPlayerProfiles();
@@ -3638,11 +3681,11 @@ async function saveApiKey() {
 
   if (errEl) errEl.hidden = true;
 
-  if (identity.role !== "admin") {
+  if (!isVerifiedAdmin()) {
 
     if (errEl) {
 
-      errEl.textContent = "Permission denied: Only Dari Admin users can configure or change the API key.";
+      errEl.textContent = "Permission denied: Only the verified founder administrator can configure or change the API key.";
 
       errEl.hidden = false;
 

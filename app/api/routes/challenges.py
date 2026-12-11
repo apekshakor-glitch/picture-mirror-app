@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import (
     require_admin_mutating_player,
+    require_admin_player,
     require_authenticated_mutating_player,
     require_authenticated_player,
 )
@@ -447,9 +448,9 @@ def list_challenges(
     limit: int = Query(50, ge=1, le=200),
     theme: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-    _current_player: Player = Depends(require_authenticated_player),
+    _current_admin: Player = Depends(require_admin_player),
 ) -> Dict[str, Any]:
-    """List active stored challenges and their 24-hour reuse eligibility status."""
+    """List active stored challenges in Vault (strictly restricted to verified founder admin)."""
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=24)
 
